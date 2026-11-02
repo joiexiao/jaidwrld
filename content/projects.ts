@@ -11,15 +11,15 @@ export const projects: Project[] = [
     description:
       "A sneaker e-commerce admin dashboard designed to bring consistency to operational interfaces through a reusable component system.",
     about:
-      "SIDSNEAKS is a sneaker e-commerce project focused on its admin dashboard. The goal was to establish a consistent interface that supports day-to-day operations while making future design updates easier to manage.",
+      "Fund Small Capital is a cryptocurrency enthusiast community focused on promoting digital investment literacy, particularly in cryptocurrency. To improve access to educational content and information, the organization transitioned from WhatsApp Channels to a dedicated web-based platform, providing a more structured way to share resources and educational courses.",
     challenge:
-      "The existing UI Kit needed to be adapted into a more consistent system. Without reusable components and shared design rules, maintaining visual consistency across dashboard interfaces could become difficult as the product grew.",
+      "How can I keep users engaged while learning, make educational content easily accessible, and create dashboards with intuitive interfaces and navigation?",
     solution:
-      "Adapted the existing UI Kit into a structured design system, establishing shared color tokens and reusable components. Built a library of 30+ components to create consistent UI patterns across the dashboard.",
+      "Structured educational content into clear categories and learning sections, supported by interactive elements and a playful visual approach to make cryptocurrency learning more engaging and accessible.",
     result:
-      "Established a reusable component foundation for the dashboard, making interface patterns more consistent and providing a clearer reference for future design work and implementation.",
+      "Black-box testing results demonstrated that the web-based application successfully organizes cryptocurrency educational content and information while enabling centralized content management through the Fund Small Capital platform.",
     role: "UI/UX Designer",
-    tech: ["Figma", "Design Tokens", "Component Library", "Dashboard UI"],
+    tech: ["Figma", "E-learning", "Web Based App", "Dashboard UI"],
     links: [
       { label: "Live", href: "#" },
       { label: "Case Study", href: "#" },
@@ -44,13 +44,13 @@ export const projects: Project[] = [
     description:
       "An event management platform for combat sports, covering the workflows behind event operations, ticketing, and administration.",
     about:
-      "Common Ground Fight is a combat sports event management platform developed through Kala Loop. The project focuses on connecting event operations and administrative workflows in one platform, with interfaces for both mobile and desktop.",
+      "Common Ground Fight is a combat sports event brand focused on organizing fight events that bring together fighters, enthusiasts, and audiences. Through its events, Common Ground Fight provides a platform for fighters to showcase their skills, compete, and engage with the growing combat sports community.",
     challenge:
-      "One key challenge was designing the ticket-scanning flow to meet the client's operational requirements without adding unnecessary complexity for developers. The platform also required clear, consistent interactions across more than 10 features and workflows.",
+      "How can we create a centralized platform that simplifies combat sports event management while providing a seamless experience for fighters, audiences, and organizers across different devices?",
     solution:
-      "Designed 50+ screens across mobile and desktop for user-facing and administrative interfaces. Broke down the ticket-scanning flow by evaluating user needs, client requirements, and technical feasibility before refining the interaction.",
+      "Organized event-related features into dedicated sections for fighter registration, match scheduling, ticket purchasing, QR-code check-in, and event administration. Designed separate interfaces and workflows based on the needs of audiences and event organizers.",
     result:
-      "Delivered a broader set of interfaces for the platform and refined the ticket-scanning flow to balance operational needs with implementation feasibility, without adding unnecessary complexity to the development process.",
+      "Designed a centralized event platform that streamlines event operations, simplifies ticket transactions and venue entry, and provides organizers with a more structured way to manage fighters, matches, and event activities.",
     role: "UI/UX Designer",
     tech: ["Figma", "Brand Identity", "Web Design", "Prototyping"],
     links: [
@@ -77,13 +77,13 @@ export const projects: Project[] = [
     description:
       "A camping reservation platform designed to make exploring accommodation options and completing a booking feel straightforward.",
     about:
-      "Levi Camp is a reservation platform project developed with Heulaulabs. The focus was on designing a clear booking experience for users looking to explore and reserve a place to stay in a nature-oriented setting.",
+      "Levi Camp is a camping destination that offers outdoor experiences for visitors looking to enjoy nature and recreational activities. Through its reservation services, Levi Camp provides visitors with an accessible way to explore camping options and plan their stays.",
     challenge:
-      "The reservation experience needed to present essential accommodation details while keeping the booking process easy to follow. Each step had to provide enough information for users to make decisions without making the overall flow feel complicated.",
+      "How can we simplify the camp reservation process, making it easier for users to explore available options, understand booking details, and complete reservations without unnecessary complexity?",
     solution:
-      "Designed 20+ screens across four key user flows, organizing accommodation information and booking interactions into a clear interface. Focused on information hierarchy, consistent UI patterns, and a straightforward reservation journey.",
+      "Structured the reservation journey into four core flows, guiding users through camping option exploration, reservation details, booking information, and confirmation. Used clear content grouping and step-by-step interactions to simplify the booking process.",
     result:
-      "Delivered a set of interfaces covering the core reservation experience, with four defined user flows and a consistent foundation for the platform's booking journey.",
+      "Designed a web-based reservation platform that simplifies the camping booking experience, allowing users to explore camping options, manage reservation details, and complete bookings through a structured process.",
     role: "UI/UX Designer",
     tech: ["Figma", "UX Research", "Web Design", "Booking Flow"],
     links: [

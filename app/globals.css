@@ -22,6 +22,10 @@
   --project-open-duration: 900ms;
   --project-close-duration: 650ms;
   --project-transition-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Card rounded radius for animations */
+  --card-radius: 34px;
+  --card-radius-expanded: 44px;
 }
 
 [data-theme="dark"] {
@@ -86,21 +90,21 @@ html:has([data-portfolio])::-webkit-scrollbar {
 
 @keyframes project-cover-radius-open {
   from {
-    border-radius: 34px;
+    border-radius: var(--card-radius);
   }
 
   to {
-    border-radius: 44px;
+    border-radius: var(--card-radius-expanded);
   }
 }
 
 @keyframes project-cover-radius-close {
   from {
-    border-radius: 44px;
+    border-radius: var(--card-radius-expanded);
   }
 
   to {
-    border-radius: 34px;
+    border-radius: var(--card-radius);
   }
 }
 
@@ -155,27 +159,123 @@ html:has([data-portfolio])::-webkit-scrollbar {
   mix-blend-mode: normal;
 }
 
-/* Home identity ikut keluar pada frame yang sama dengan expanded card. */
-@keyframes hero-identity-project-exit {
+
+/* ---------------------------------------------------------------------------
+   Hero Identity: Home -> Project
+
+   Exit dikelola CSS View Transition, bukan Framer Motion.
+   Hanya aktif pada transition type "project-open".
+
+   Item:
+   1. Actions
+   2. Role
+   3. Name
+   4. Status
+
+   Setiap item: 227ms
+   Stagger: 50ms
+   Total sequence: 377ms
+   Card expanded: 900ms
+--------------------------------------------------------------------------- */
+
+@keyframes hero-home-project-exit {
   from {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateY(0);
   }
 
   to {
     opacity: 0;
-    transform: translateX(-32px);
+    transform: translateY(-34px);
   }
 }
 
-::view-transition-old(hero-identity-project-exit) {
+/* Matikan animasi geometry bawaan untuk snapshot panel kiri. */
+::view-transition-group(hero-home-status),
+::view-transition-group(hero-home-name),
+::view-transition-group(hero-home-role),
+::view-transition-group(hero-home-actions) {
+  animation: none;
+}
+
+/* Default: tidak ada animasi tambahan di luar project-open. */
+::view-transition-old(hero-home-status),
+::view-transition-new(hero-home-status),
+::view-transition-old(hero-home-name),
+::view-transition-new(hero-home-name),
+::view-transition-old(hero-home-role),
+::view-transition-new(hero-home-role),
+::view-transition-old(hero-home-actions),
+::view-transition-new(hero-home-actions) {
+  animation: none;
+}
+
+/*
+ * Timeline 900ms:
+ *
+ * Actions: 523 -> 750ms
+ * Role:    573 -> 800ms
+ * Name:    623 -> 850ms
+ * Status:  673 -> 900ms
+ */
+
+:root:active-view-transition-type(project-open)::view-transition-old(
+  hero-home-actions
+) {
   animation:
-    hero-identity-project-exit
-    var(--project-open-duration)
-    var(--project-transition-ease)
-    0ms
+    hero-home-project-exit
+    227ms
+    cubic-bezier(0.4, 0, 0.6, 1)
+    calc(var(--project-open-duration) - 377ms)
     both;
 }
+
+:root:active-view-transition-type(project-open)::view-transition-old(
+  hero-home-role
+) {
+  animation:
+    hero-home-project-exit
+    227ms
+    cubic-bezier(0.4, 0, 0.6, 1)
+    calc(var(--project-open-duration) - 327ms)
+    both;
+}
+
+:root:active-view-transition-type(project-open)::view-transition-old(
+  hero-home-name
+) {
+  animation:
+    hero-home-project-exit
+    227ms
+    cubic-bezier(0.4, 0, 0.6, 1)
+    calc(var(--project-open-duration) - 277ms)
+    both;
+}
+
+:root:active-view-transition-type(project-open)::view-transition-old(
+  hero-home-status
+) {
+  animation:
+    hero-home-project-exit
+    227ms
+    cubic-bezier(0.4, 0, 0.6, 1)
+    calc(var(--project-open-duration) - 227ms)
+    both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(hero-home-status),
+  ::view-transition-group(hero-home-name),
+  ::view-transition-group(hero-home-role),
+  ::view-transition-group(hero-home-actions),
+  ::view-transition-old(hero-home-status),
+  ::view-transition-old(hero-home-name),
+  ::view-transition-old(hero-home-role),
+  ::view-transition-old(hero-home-actions) {
+    animation: none !important;
+  }
+}
+
 
 /* ---------------------------------------------------------------------------
    Project information entrance / exit

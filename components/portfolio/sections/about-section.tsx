@@ -29,7 +29,6 @@ import {
 } from "@/components/portfolio/nav-intent";
 
 import PortfolioCard from "@/components/ui/PortfolioCard";
-import PaperCrumple from "@/components/animation/PaperCrumple";
 
 import type { Project } from "@/types/project";
 import type { About } from "@/content/about";
@@ -687,32 +686,6 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
         {/* Mobile: kertas di bawah konten */}
         <div className="mx-auto w-full max-w-[1440px] px-4 pb-24 md:hidden">
           <div className="relative mx-auto w-full max-w-[270px]">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{
-                duration: 0.5,
-                ease: [0.33, 1, 0.68, 1],
-              }}
-            >
-              <PaperCrumple
-                src={about.paperImage}
-                alt="Sidsneaks"
-                width={270}
-                height={450}
-                disabled
-                detail={32}
-                style={{
-                  height: "auto",
-                  width: "100%",
-                  maxWidth: "270px",
-                }}
-                className={`transition-opacity duration-[820ms] ease-[cubic-bezier(0.33,1,0.68,1)] ${
-                  leaving ? "opacity-0" : "opacity-100"
-                }`}
-              />
-            </motion.div>
-
             {leaving && ghostProject && !isDesktop && (
               <EnterCard
                 project={ghostProject}

@@ -1,39 +1,71 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
 import Link from "next/link";
+
 import { LayoutGroup, motion, type Variants } from "framer-motion";
+
 import { MailPen, UserRoundSearch, X } from "lucide-react";
 
 import PortfolioButton from "@/components/ui/PortfolioButton";
 import MenuButton from "@/components/ui/menu-button";
+
 import { contactOptions } from "@/content/contact";
+
 import IdentityHeading from "@/components/portfolio/identity-heading";
+
 import { isPhaseAtLeast, useIntro } from "@/components/portfolio/intro";
 
 import {
-  clearTransitionContext,
   peekTransitionContext,
   BUTTON_EXIT_DURATION,
   orchestrateExitToAbout,
   type ExitAnimation,
+  type NavIntent,
 } from "@/components/portfolio/nav-intent";
 
 type HeroIdentityProps = {
-  /** Buka halaman About. */
   onOpenAbout: () => void;
-
-  /** Kontrol visibility tombol saat kembali dari About. */
   showActions?: boolean;
-
-  /** Aktif ketika homepage sedang membuka halaman project. */
   projectExiting?: boolean;
-
-  /** Dipanggil setelah heading dan tombol selesai keluar. */
-  onProjectExitComplete?: () => void;
+  projectEntryKey?: number;
+  returnIntent?: NavIntent | null;
 };
 
-/** Animasi tombol saat intro homepage asli. */
+// ---------------------------------------------------------------------------
+// Project return entry
+// ---------------------------------------------------------------------------
+
+// Status / Name / Role:
+// 765ms delay + 34ms stagger.
+const projectActionsItemVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    y: 18,
+  },
+
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      delay: 0.867, // 765ms + 3 x 34ms
+      duration: 0.48,
+      ease: [0.25, 0.8, 0.25, 1],
+    },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Original homepage intro animations
+// ---------------------------------------------------------------------------
+
 const groupVariants: Variants = {
   hidden: {
     transition: {
@@ -41,6 +73,7 @@ const groupVariants: Variants = {
       staggerDirection: -1,
     },
   },
+
   visible: {
     transition: {
       staggerChildren: 0,
@@ -55,6 +88,7 @@ const itemVariants: Variants = {
     x: -24,
     scale: 0.92,
   },
+
   visible: {
     opacity: 1,
     x: 0,
@@ -66,27 +100,10 @@ const itemVariants: Variants = {
   },
 };
 
-/** Animasi tombol saat kembali dari halaman project. */
-const coldReturnItemVariants: Variants = {
-  hidden: {
-    opacity: 0,
-    x: 0,
-    y: 12,
-    scale: 1,
-  },
-  visible: {
-    opacity: 1,
-    x: 0,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.4,
-      ease: [0.25, 0.8, 0.25, 1],
-    },
-  },
-};
+// ---------------------------------------------------------------------------
+// Original Home <-> About return animation
+// ---------------------------------------------------------------------------
 
-/** Animasi khusus tombol saat kembali dari About. */
 const aboutReturnItemVariants: Variants = {
   hidden: {
     opacity: 0,
@@ -94,6 +111,7 @@ const aboutReturnItemVariants: Variants = {
     y: 0,
     scale: 1,
   },
+
   visible: {
     opacity: 1,
     x: 0,
@@ -106,7 +124,6 @@ const aboutReturnItemVariants: Variants = {
   },
 };
 
-/** Parent tidak menambahkan stagger saat tombol kembali. */
 const coldReturnGroupVariants: Variants = {
   idle: {},
   hidden: {},
@@ -114,59 +131,6 @@ const coldReturnGroupVariants: Variants = {
   exit: {},
 };
 
-/** Animasi khusus transisi homepage ⇄ detail project. */
-const projectTransitionItemVariants: Variants = {
-  hidden: {
-    opacity: 0,
-    x: 0,
-    y: 18,
-    scale: 1,
-  },
-  visible: {
-    opacity: 1,
-    x: 0,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.48,
-      ease: [0.25, 0.8, 0.25, 1],
-    },
-  },
-  exit: {
-    opacity: 0,
-    x: 0,
-    y: 34,
-    scale: 1,
-    transition: {
-      duration: 0.24,
-      ease: [0.4, 0, 0.6, 1],
-    },
-  },
-};
-
-const projectTransitionGroupVariants: Variants = {
-  idle: {},
-  hidden: {
-    transition: {
-      staggerChildren: 0.07,
-      delayChildren: 0.1,
-    },
-  },
-  visible: {
-    transition: {
-      staggerChildren: 0.07,
-      delayChildren: 0.1,
-    },
-  },
-  exit: {
-    transition: {
-      staggerChildren: 0,
-      staggerDirection: -1,
-    },
-  },
-};
-
-/** Spring untuk perpindahan layout khusus mobile. */
 const layoutTransition = {
   type: "spring" as const,
   stiffness: 150,
@@ -178,7 +142,8 @@ export default function HeroIdentity({
   onOpenAbout,
   showActions = true,
   projectExiting = false,
-  onProjectExitComplete,
+  projectEntryKey = 0,
+  returnIntent = null,
 }: HeroIdentityProps) {
   const { phase, active, advance } = useIntro();
 
@@ -187,12 +152,30 @@ export default function HeroIdentity({
   const [menuOpen, setMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
+  const [actionsPhase, setActionsPhase] = useState<
+    "idle" | "exiting" | "dismissed"
+  >("idle");
+
+  // Project entry aktif selama Home berada pada sesi return Project.
+  // Tidak berubah menjadi false setelah timer.
+  const isProjectEntry = projectEntryKey > 0 && returnIntent !== "home-cold";
+
+  const isAboutHomeReturn = returnIntent === "home-cold" && !projectExiting;
+
+  const shouldAnimateReturn = isAboutHomeReturn;
+
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const aboutExitAnimationRef = useRef<Animation | null>(null);
+  const navStartedRef = useRef(false);
+  const menuWasOpenRef = useRef(false);
+
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 768);
     };
 
     checkMobile();
+
     window.addEventListener("resize", checkMobile);
 
     return () => {
@@ -200,70 +183,33 @@ export default function HeroIdentity({
     };
   }, []);
 
-  const [actionsPhase, setActionsPhase] = useState<
-    "idle" | "exiting" | "dismissed"
-  >("idle");
+  // Bersihkan WAAPI About ketika Project mengambil alih.
+  useLayoutEffect(() => {
+    if (!projectExiting) return;
 
-  // Simpan intent sebelum context dibersihkan.
-  const [returnIntent] = useState(
-    () => peekTransitionContext()?.intent ?? null,
-  );
+    aboutExitAnimationRef.current?.cancel();
+    aboutExitAnimationRef.current = null;
 
-  const isProjectReturn = returnIntent === "home-from-project";
-  const isAboutReturn = returnIntent === "home-cold";
+    setActionsPhase("idle");
 
-  const actionsRef = useRef<HTMLDivElement>(null);
-  const menuWasOpenRef = useRef(false);
-  const navStartedRef = useRef(false);
-
-  /** Tracking penyelesaian animasi heading dan tombol. */
-  const headingExitDoneRef = useRef(false);
-  const actionsExitDoneRef = useRef(false);
-  const exitReportedRef = useRef(false);
-
-  useEffect(() => {
-    clearTransitionContext();
-  }, []);
-
-  useEffect(() => {
-    if (projectExiting) {
-      setActionsPhase("idle");
-      navStartedRef.current = false;
-      menuWasOpenRef.current = false;
-    }
+    navStartedRef.current = false;
+    menuWasOpenRef.current = false;
   }, [projectExiting]);
 
-  useEffect(() => {
-    if (!projectExiting) {
-      headingExitDoneRef.current = false;
-      actionsExitDoneRef.current = false;
-      exitReportedRef.current = false;
-    }
-  }, [projectExiting]);
-
-  const reportProjectExitIfComplete = useCallback(() => {
-    if (
-      !projectExiting ||
-      !headingExitDoneRef.current ||
-      !actionsExitDoneRef.current ||
-      exitReportedRef.current
-    ) {
+  // Bersihkan WAAPI lama dan reset tombol setelah kembali dari route.
+  useLayoutEffect(() => {
+    if (returnIntent !== "home-cold" && returnIntent !== "home-from-project") {
       return;
     }
 
-    exitReportedRef.current = true;
-    onProjectExitComplete?.();
-  }, [projectExiting, onProjectExitComplete]);
+    aboutExitAnimationRef.current?.cancel();
+    aboutExitAnimationRef.current = null;
 
-  const handleHeadingExitComplete = useCallback(() => {
-    headingExitDoneRef.current = true;
-    reportProjectExitIfComplete();
-  }, [reportProjectExitIfComplete]);
+    setActionsPhase("idle");
 
-  const handleActionsExitComplete = useCallback(() => {
-    actionsExitDoneRef.current = true;
-    reportProjectExitIfComplete();
-  }, [reportProjectExitIfComplete]);
+    navStartedRef.current = false;
+    menuWasOpenRef.current = false;
+  }, [returnIntent, projectEntryKey]);
 
   const navigateCold = useCallback(() => {
     setActionsPhase("dismissed");
@@ -271,7 +217,14 @@ export default function HeroIdentity({
   }, [onOpenAbout]);
 
   const handleAboutClick = useCallback(() => {
-    if (navStartedRef.current || actionsPhase !== "idle") {
+    const currentIntent = peekTransitionContext()?.intent;
+
+    if (
+      projectExiting ||
+      currentIntent === "project-open" ||
+      navStartedRef.current ||
+      actionsPhase !== "idle"
+    ) {
       return;
     }
 
@@ -283,14 +236,13 @@ export default function HeroIdentity({
       ? [
           {
             name: "button-exit",
+
             run: () => {
               const currentNode = actionsRef.current;
 
-              if (!currentNode) {
-                return null;
-              }
+              if (!currentNode) return null;
 
-              return currentNode.animate(
+              const animation = currentNode.animate(
                 [
                   {
                     opacity: 1,
@@ -307,6 +259,10 @@ export default function HeroIdentity({
                   fill: "forwards",
                 },
               );
+
+              aboutExitAnimationRef.current = animation;
+
+              return animation;
             },
           },
         ]
@@ -315,33 +271,22 @@ export default function HeroIdentity({
     navStartedRef.current = true;
     setActionsPhase("exiting");
 
-    orchestrateExitToAbout(() => {
-      navigateCold();
-    }, exitAnimations);
-  }, [actionsPhase, navigateCold]);
+    orchestrateExitToAbout(navigateCold, exitAnimations);
+  }, [projectExiting, actionsPhase, navigateCold]);
 
-  const isProjectTransition = projectExiting;
-  const isColdReturn = isProjectReturn && !projectExiting;
-  const isAboutHomeReturn = isAboutReturn && !projectExiting;
+  const actionsVariants = isAboutHomeReturn
+    ? coldReturnGroupVariants
+    : groupVariants;
 
-  const actionsVariants = isProjectTransition
-    ? projectTransitionGroupVariants
-    : isColdReturn || isAboutHomeReturn
-      ? coldReturnGroupVariants
-      : groupVariants;
-
-  const actionItemVariants = isProjectTransition
-    ? projectTransitionItemVariants
-    : isAboutHomeReturn
-      ? aboutReturnItemVariants
-      : isColdReturn
-        ? coldReturnItemVariants
-        : itemVariants;
-
-  const shouldAnimateReturn = isColdReturn || isAboutHomeReturn;
+  const actionItemVariants = isAboutHomeReturn
+    ? aboutReturnItemVariants
+    : itemVariants;
 
   return (
-    <div className="relative flex w-full flex-col items-center text-center md:items-start md:text-left">
+    <div
+      key={projectEntryKey}
+      className="relative flex w-full flex-col items-center text-center md:items-start md:text-left"
+    >
       <Link
         href="#top"
         className="text-muted mb-10 hidden text-[10px] font-medium tracking-[0.28em] uppercase"
@@ -350,17 +295,16 @@ export default function HeroIdentity({
       </Link>
 
       <IdentityHeading
+        projectEntry={isProjectEntry}
         projectExiting={projectExiting}
-        coldReturn={isColdReturn}
-        onProjectExitComplete={handleHeadingExitComplete}
       />
 
-      {/* Wrapper positioning */}
-      <div className="fixed inset-x-0 bottom-6 z-40 flex w-full justify-center md:relative md:inset-auto md:z-auto md:block md:w-auto">
+      {/* Actions positioning */}
+      <div className="fixed inset-x-0 bottom-6 z-40 flex w-full justify-center md:relative md:inset-auto md:z-auto md:block">
         <div
           className={
             projectExiting
-              ? undefined
+              ? "pointer-events-none"
               : actionsPhase === "dismissed"
                 ? "pointer-events-none -translate-x-[200vw]"
                 : actionsPhase === "exiting"
@@ -369,85 +313,83 @@ export default function HeroIdentity({
           }
         >
           <LayoutGroup id="hero-identity-actions">
+            {/* Project entry controller untuk seluruh tombol. */}
             <motion.div
-              ref={actionsRef}
-              layout={projectExiting ? false : isMobile ? "position" : false}
-              transition={
-                !projectExiting && isMobile
-                  ? { layout: layoutTransition }
-                  : undefined
-              }
-              className="mt-0 flex items-center gap-2 md:mt-12"
-              initial={
-                projectExiting
-                  ? false
-                  : active || shouldAnimateReturn
-                    ? "hidden"
-                    : false
-              }
-              animate={
-                projectExiting
-                  ? "exit"
-                  : shouldAnimateReturn
-                    ? "visible"
-                    : showButtons
-                      ? "visible"
-                      : "hidden"
-              }
-              variants={actionsVariants}
-              style={
-                projectExiting
-                  ? {
-                      x: 0,
-                      translateX: 0,
-                    }
-                  : undefined
-              }
-              onAnimationComplete={(definition) => {
-                if (definition === "exit" && projectExiting) {
-                  handleActionsExitComplete();
-                }
-
-                if (
-                  definition === "visible" &&
-                  !projectExiting &&
-                  !shouldAnimateReturn
-                ) {
-                  advance("chrome");
-                }
+              style={{
+                viewTransitionName: "hero-home-actions",
               }}
+              initial={isProjectEntry ? "hidden" : false}
+              animate={isProjectEntry ? "visible" : undefined}
+              variants={isProjectEntry ? projectActionsItemVariants : undefined}
             >
-              {/* About */}
+              {/* Controller tombol asli untuk intro dan About. */}
               <motion.div
-                data-menu-dismiss-ignore
-                variants={actionItemVariants}
-                initial={projectExiting ? false : undefined}
-                onPointerDownCapture={() => {
-                  menuWasOpenRef.current = menuOpen;
+                ref={actionsRef}
+                inherit={!isProjectEntry}
+                layout={isProjectEntry ? false : isMobile ? "position" : false}
+                transition={
+                  !isProjectEntry && isMobile
+                    ? { layout: layoutTransition }
+                    : undefined
+                }
+                className="mt-0 flex items-center gap-2 md:mt-12"
+                initial={
+                  isProjectEntry
+                    ? false
+                    : active || shouldAnimateReturn
+                      ? "hidden"
+                      : false
+                }
+                animate={
+                  isProjectEntry
+                    ? undefined
+                    : shouldAnimateReturn
+                      ? "visible"
+                      : showButtons
+                        ? "visible"
+                        : "hidden"
+                }
+                variants={isProjectEntry ? undefined : actionsVariants}
+                onAnimationComplete={(definition) => {
+                  if (
+                    definition === "visible" &&
+                    !isProjectEntry &&
+                    !shouldAnimateReturn
+                  ) {
+                    advance("chrome");
+                  }
                 }}
               >
-                <PortfolioButton
-                  text={false}
-                  icon={UserRoundSearch}
-                  aria-label="About"
-                  onClick={handleAboutClick}
-                />
-              </motion.div>
+                {/* About */}
+                <motion.div
+                  data-menu-dismiss-ignore
+                  variants={isProjectEntry ? undefined : actionItemVariants}
+                  onPointerDownCapture={() => {
+                    menuWasOpenRef.current = menuOpen;
+                  }}
+                >
+                  <PortfolioButton
+                    text={false}
+                    icon={UserRoundSearch}
+                    aria-label="About"
+                    onClick={handleAboutClick}
+                  />
+                </motion.div>
 
-              {/* Contact */}
-              <motion.div
-                variants={actionItemVariants}
-                initial={projectExiting ? false : undefined}
-              >
-                <MenuButton
-                  triggerIcon={MailPen}
-                  activeIcon={X}
-                  triggerLabel="Contact"
-                  options={contactOptions}
-                  open={menuOpen}
-                  onOpenChange={setMenuOpen}
-                  viewTransitionName="contact-menu"
-                />
+                {/* Contact */}
+                <motion.div
+                  variants={isProjectEntry ? undefined : actionItemVariants}
+                >
+                  <MenuButton
+                    triggerIcon={MailPen}
+                    activeIcon={X}
+                    triggerLabel="Contact"
+                    options={contactOptions}
+                    open={menuOpen}
+                    onOpenChange={setMenuOpen}
+                    viewTransitionName="contact-menu"
+                  />
+                </motion.div>
               </motion.div>
             </motion.div>
           </LayoutGroup>

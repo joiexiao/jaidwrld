@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type PointerEvent } from "react";
+import { useState, useEffect, useRef, type PointerEvent } from "react";
 import { ViewTransition } from "react";
 
 import Image from "next/image";
@@ -33,7 +33,7 @@ const FAN_LAYERS = [
   // Card 3
   { rotate: -6, scale: 0.94, hoverRotate: -24, hoverScale: 0.91 },
 
-  // Card 4 — posisi seperti card 2, tetapi miring ke kiri
+  // Card 4
   { rotate: -3, scale: 0.97, hoverRotate: -12, hoverScale: 0.95 },
 
   // Card 5
@@ -56,6 +56,9 @@ const COVER_TRANSITION_SHARE = {
   "project-close": "morph-close",
   default: "none",
 } as const;
+
+const FAN_CLOSE_DURATION = 0.22;
+const FAN_HOVER_DURATION = 0.8;
 
 export default function PortfolioCard({
   project,
@@ -82,6 +85,11 @@ export default function PortfolioCard({
 
   const [cover, ...backMedia] = media;
   const [hovered, setHovered] = useState(false);
+  const [backLayersHidden, setBackLayersHidden] = useState(false);
+
+  // Video refs untuk pause/resume kontrol
+  const coverVideoRef = useRef<HTMLVideoElement>(null);
+  const backVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
 
   const { ref, handlers } = useMagnetic<HTMLDivElement>({
     magnetStrength,
@@ -93,6 +101,31 @@ export default function PortfolioCard({
 
   const collapsed = expanded || closing;
   const fanOpen = (hovered || previewFan) && !collapsed;
+
+  // Pause video saat transition start (expanded atau closing)
+  useEffect(() => {
+    if (collapsed) {
+      coverVideoRef.current?.pause();
+      backVideoRefs.current.forEach((video) => video.pause());
+    }
+  }, [collapsed]);
+
+  // Resume video saat kembali ke normal
+  useEffect(() => {
+    if (!collapsed) {
+      coverVideoRef.current?.play().catch(() => {});
+      backVideoRefs.current.forEach((video) => {
+        video.play().catch(() => {});
+      });
+    }
+  }, [collapsed]);
+
+  // Tampilkan kembali back layers ketika card kembali ke kondisi normal.
+  useEffect(() => {
+    if (!collapsed) {
+      setBackLayersHidden(false);
+    }
+  }, [collapsed]);
 
   // Tidak ada back layer yang perlu dianimasikan pada card dengan satu media.
   // Laporkan selesai langsung agar pemanggil lama tidak menunggu fallback.
@@ -121,10 +154,11 @@ export default function PortfolioCard({
       style={{
         transform: fanOpen ? "translateY(-3px) scale(1.01)" : "none",
       }}
-      className={`relative z-10 block cursor-pointer ${CARD_SIZE} origin-bottom overflow-hidden rounded-[34px] text-left ${project.theme}`}
+      className={`relative z-10 block cursor-pointer ${CARD_SIZE} origin-bottom overflow-hidden rounded-[var(--card-radius)] text-left ${project.theme}`}
     >
       {cover?.type === "video" ? (
         <video
+          ref={coverVideoRef}
           src={cover.src}
           autoPlay
           muted
@@ -169,9 +203,10 @@ export default function PortfolioCard({
       }}
       className={`relative flex w-full items-center justify-center ${className}`}
     >
-      {/* Back layers: disembunyikan dari snapshot saat shared card mulai morph. */}
+      {/* Back layers: tetap terlihat selama animasi collapse berjalan. */}
       {backMedia.map(({ src, type }, index) => {
         const fan = FAN_LAYERS[Math.min(index, FAN_LAYERS.length - 1)];
+
         const rotate = collapsed ? 0 : fanOpen ? fan.hoverRotate : fan.rotate;
         const scale = collapsed ? 1 : fanOpen ? fan.hoverScale : fan.scale;
 
@@ -182,29 +217,35 @@ export default function PortfolioCard({
             animate={{
               rotate,
               scale,
-              borderRadius: "34px",
+              borderRadius: "var(--card-radius)",
             }}
             transition={{
-              duration: 0.8,
+              duration: collapsed ? FAN_CLOSE_DURATION : FAN_HOVER_DURATION,
               ease: [0.16, 1, 0.3, 1],
             }}
             onAnimationComplete={() => {
               if (
                 collapsed &&
                 index === backMedia.length - 1 &&
-                onCollapseComplete
+                !backLayersHidden
               ) {
-                onCollapseComplete();
+                setBackLayersHidden(true);
+                onCollapseComplete?.();
               }
             }}
             style={{
               zIndex: 9 - index,
-              visibility: collapsed ? "hidden" : "visible",
+              visibility: backLayersHidden ? "hidden" : "visible",
             }}
-            className={`pointer-events-none absolute ${CARD_SIZE} origin-bottom overflow-hidden rounded-[34px] ${project.theme}`}
+            className={`pointer-events-none absolute ${CARD_SIZE} origin-bottom overflow-hidden rounded-[var(--card-radius)] ${project.theme}`}
           >
             {type === "video" ? (
               <video
+                ref={(el) => {
+                  if (el) {
+                    backVideoRefs.current.set(`${index}-${src}`, el);
+                  }
+                }}
                 src={src}
                 autoPlay
                 muted

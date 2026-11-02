@@ -30,7 +30,7 @@ type ProjectGalleryProps = {
 const TOP_OFFSET = 32;
 const GALLERY_ENTER_DELAY = 0.9;
 const GALLERY_ENTER_DURATION = 0.45;
-const GALLERY_EXIT_DURATION = 0.34;
+const GALLERY_EXIT_DURATION = 0.227; // 35% of 650ms collapse
 
 const SCROLL_KEYS = new Set([
   "ArrowUp",

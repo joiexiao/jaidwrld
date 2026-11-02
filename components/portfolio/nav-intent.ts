@@ -1,18 +1,13 @@
 
 /**
  * nav-intent.ts — Navigation Intent & Transition Coordinator
- *
- * Fungsi:
- * 1. Navigation Context: identitas navigasi eksplisit.
- * 2. Transition Coordinator: orkestrasi exit animations, completion signals,
- *    lalu navigate.
- * 3. Phase emitter: untuk listener animasi yang perlu sinkron.
  */
 
 export type NavIntent =
   | "about-cold"
   | "home-cold"
-  | "home-from-project";
+  | "home-from-project"
+  | "project-open";
 
 export type TransitionStatus =
   | "idle"
@@ -32,12 +27,15 @@ export interface NavigationContext {
   timestamp: number;
 }
 
-let transitionContext: NavigationContext | null = null;
-
-let currentExitAnimations: Array<{
+type RegisteredExitAnimation = {
   name: string;
   animation: Animation | null;
-}> = [];
+};
+
+let transitionContext: NavigationContext | null = null;
+let transitionVersion = 0;
+
+let currentExitAnimations: RegisteredExitAnimation[] = [];
 
 const phaseListeners = new Set<(phase: AnimationPhase) => void>();
 
@@ -50,16 +48,42 @@ function emitPhase(phase: AnimationPhase): void {
 }
 
 function setContextStatus(status: TransitionStatus): void {
-  if (transitionContext) {
-    transitionContext = {
-      ...transitionContext,
-      status,
-    };
-  }
+  if (!transitionContext) return;
+
+  transitionContext = {
+    ...transitionContext,
+    status,
+  };
 }
 
 // ============================================================================
-// Phase Emitter
+// Animation cancellation
+// ============================================================================
+
+function cancelRegisteredAnimations(): void {
+  const animations = currentExitAnimations;
+
+  currentExitAnimations = [];
+
+  animations.forEach(({ animation }) => {
+    if (!animation) return;
+
+    try {
+      // Menghilangkan juga efek fill: "forwards" dari animasi yang selesai.
+      animation.cancel();
+    } catch {
+      // Abaikan jika animasi memang sudah tidak aktif.
+    }
+  });
+}
+
+function invalidatePreviousTransition(): void {
+  transitionVersion += 1;
+  cancelRegisteredAnimations();
+}
+
+// ============================================================================
+// Phase emitter
 // ============================================================================
 
 export type AnimationPhase =
@@ -94,11 +118,15 @@ export function getNavAnimationPhase(): AnimationPhase {
 }
 
 // ============================================================================
-// Navigation Context API
+// Navigation context
 // ============================================================================
 
 export function setTransitionContext(ctx: NavigationContext): void {
+  invalidatePreviousTransition();
+
   transitionContext = ctx;
+
+  emitPhase("idle");
 }
 
 export function peekTransitionContext(): NavigationContext | null {
@@ -106,12 +134,40 @@ export function peekTransitionContext(): NavigationContext | null {
 }
 
 export function clearTransitionContext(): void {
+  invalidatePreviousTransition();
+
   transitionContext = null;
-  currentExitAnimations = [];
+
+  emitPhase("idle");
+}
+
+function createTransitionContext(
+  source: NavigationContext["source"],
+  destination: NavigationContext["destination"],
+  intent: NavIntent,
+): NavigationContext {
+  return {
+    id: generateNavigationId(),
+    source,
+    destination,
+    intent,
+    status: "preparing",
+    timestamp: Date.now(),
+  };
+}
+
+/**
+ * Menandai Home -> Project secara sinkron sebelum router.push().
+ * Sekaligus membatalkan WAAPI About yang mungkin masih menempel.
+ */
+export function beginProjectOpenTransition(): void {
+  setTransitionContext(
+    createTransitionContext("home", "project", "project-open"),
+  );
 }
 
 // ============================================================================
-// Animation Registration
+// Animation registration
 // ============================================================================
 
 export interface ExitAnimation {
@@ -121,61 +177,68 @@ export interface ExitAnimation {
 
 export function registerExitAnimations(
   animations: ExitAnimation[],
-): void {
-  currentExitAnimations = animations.map((a) => {
-    if (!a || typeof a.run !== "function") {
+): RegisteredExitAnimation[] {
+  cancelRegisteredAnimations();
+
+  currentExitAnimations = animations.map((item) => {
+    if (!item || typeof item.run !== "function") {
       console.error(
         "[nav-intent] Invalid animation object:",
-        a?.name ?? "unknown",
-        a,
+        item?.name ?? "unknown",
+        item,
       );
 
       return {
-        name: a?.name ?? "unknown",
+        name: item?.name ?? "unknown",
         animation: null,
       };
     }
 
     try {
       return {
-        name: a.name,
-        animation: a.run() ?? null,
+        name: item.name,
+        animation: item.run() ?? null,
       };
     } catch (error) {
       console.error(
-        `[nav-intent] Failed to start animation "${a.name}":`,
+        `[nav-intent] Failed to start animation "${item.name}":`,
         error,
       );
 
       return {
-        name: a.name,
+        name: item.name,
         animation: null,
       };
     }
   });
+
+  return currentExitAnimations;
 }
 
 /**
- * Menunggu seluruh animasi WAAPI yang terdaftar dan completion
- * Promise tambahan, misalnya animasi exit dari Framer Motion.
+ * Menunggu animasi WAAPI dan Promise tambahan.
+ *
+ * PENTING:
+ * Jangan kosongkan currentExitAnimations setelah selesai.
+ * Animasi dengan fill: "forwards" masih dapat menempel pada DOM.
+ * Simpan referensinya sampai transisi berikutnya membatalkannya.
  */
 export async function waitForExitAnimations(
   completionPromises: Promise<unknown>[] = [],
+  animations: RegisteredExitAnimation[] = currentExitAnimations,
 ): Promise<void> {
   setContextStatus("exiting");
 
-  const animationPromises = currentExitAnimations.map(
+  const animationPromises = animations.map(
     async ({ name, animation }) => {
       if (!animation) return;
 
       try {
         await animation.finished;
-      } catch (error) {
-        // Animation.finished dapat reject ketika animasi dibatalkan.
+      } catch {
         if (process.env.NODE_ENV === "development") {
           console.debug(
-            `[nav-intent] Animation "${name}" cancelled:`,
-            error,
+            `[nav-intent] Animation "${name}" cancelled.`,
           );
         }
       }
@@ -198,11 +261,12 @@ export async function waitForExitAnimations(
     ...additionalPromises,
   ]);
 
-  currentExitAnimations = [];
+  // Jangan menghapus registry di sini.
+  // Referensi dibutuhkan untuk membatalkan fill effect pada navigasi selanjutnya.
 }
 
 // ============================================================================
-// Transition Coordinator
+// Transition coordinator
 // ============================================================================
 
 const PANEL_TRANSITION_MS = 720;
@@ -213,21 +277,6 @@ export const GHOST_CARD_DURATION = PANEL_TRANSITION_MS;
 export const BUTTON_EXIT_DURATION = 320;
 export const PANEL_EXIT_DELAY = 30;
 
-function createTransitionContext(
-  source: NavigationContext["source"],
-  destination: NavigationContext["destination"],
-  intent: NavIntent,
-): NavigationContext {
-  return {
-    id: generateNavigationId(),
-    source,
-    destination,
-    intent,
-    status: "preparing",
-    timestamp: Date.now(),
-  };
-}
-
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -237,28 +286,46 @@ function prefersReducedMotion(): boolean {
 
 async function completeExitTransition(
   onNavigate: () => void,
+  transitionId: number,
+  animations: RegisteredExitAnimation[],
   options?: {
     emitPanelExit?: boolean;
     completionPromises?: Promise<unknown>[];
   },
 ): Promise<void> {
+  if (transitionId !== transitionVersion) return;
+
   emitPhase("button-exit");
 
   if (options?.emitPanelExit) {
-    setTimeout(() => {
+    window.setTimeout(() => {
+      if (transitionId !== transitionVersion) return;
+
       emitPhase("panel-exit");
     }, PANEL_EXIT_DELAY);
   } else {
     emitPhase("panel-exit");
   }
 
-  await waitForExitAnimations(options?.completionPromises);
+  await waitForExitAnimations(
+    options?.completionPromises,
+    animations,
+  );
+
+  if (transitionId !== transitionVersion) return;
 
   setContextStatus("navigating");
   emitPhase("navigating");
 
+  // Mencegah callback navigasi lama setelah transisi digantikan.
+  if (transitionId !== transitionVersion) return;
+
   onNavigate();
 }
+
+// ============================================================================
+// Home -> About
+// ============================================================================
 
 export async function orchestrateExitToAbout(
   onNavigate: () => void,
@@ -268,22 +335,36 @@ export async function orchestrateExitToAbout(
     createTransitionContext("home", "about", "about-cold"),
   );
 
+  const transitionId = transitionVersion;
+
   if (prefersReducedMotion()) {
-    currentExitAnimations = [];
+    if (transitionId !== transitionVersion) return;
 
     setContextStatus("navigating");
     emitPhase("navigating");
 
-    onNavigate();
+    if (transitionId === transitionVersion) {
+      onNavigate();
+    }
+
     return;
   }
 
-  registerExitAnimations(exitAnimations);
+  const animations = registerExitAnimations(exitAnimations);
 
-  await completeExitTransition(onNavigate, {
-    emitPanelExit: true,
-  });
+  await completeExitTransition(
+    onNavigate,
+    transitionId,
+    animations,
+    {
+      emitPanelExit: true,
+    },
+  );
 }
+
+// ============================================================================
+// About / Project -> Home
+// ============================================================================
 
 export async function orchestrateExitToHome(
   onNavigate: () => void,
@@ -295,29 +376,41 @@ export async function orchestrateExitToHome(
     createTransitionContext(
       source,
       "home",
-      source === "project" ? "home-from-project" : "home-cold",
+      source === "project"
+        ? "home-from-project"
+        : "home-cold",
     ),
   );
 
+  const transitionId = transitionVersion;
+
   if (prefersReducedMotion()) {
-    currentExitAnimations = [];
+    if (transitionId !== transitionVersion) return;
 
     setContextStatus("navigating");
     emitPhase("navigating");
 
-    onNavigate();
+    if (transitionId === transitionVersion) {
+      onNavigate();
+    }
+
     return;
   }
 
-  registerExitAnimations(exitAnimations);
+  const animations = registerExitAnimations(exitAnimations);
 
-  await completeExitTransition(onNavigate, {
-    completionPromises,
-  });
+  await completeExitTransition(
+    onNavigate,
+    transitionId,
+    animations,
+    {
+      completionPromises,
+    },
+  );
 }
 
 // ============================================================================
-// Carousel Bounds
+// Carousel bounds
 // ============================================================================
 
 export type CarouselBounds = {
@@ -347,9 +440,9 @@ export function clearCarouselBounds(): void {
 // ============================================================================
 
 export function resetNavAnimation(): void {
+  invalidatePreviousTransition();
+
   transitionContext = null;
-  currentExitAnimations = [];
 
-  phaseListeners.forEach((callback) => callback("idle"));
+  emitPhase("idle");
 }
-

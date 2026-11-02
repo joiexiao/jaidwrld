@@ -1,20 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 
 import HeroIdentity from "@/components/portfolio/sections/hero-identity";
 import FeaturedWork from "@/components/portfolio/sections/featured-work";
 import ThemeCta from "@/components/ui/theme-cta";
+
 import { IntroProvider } from "@/components/portfolio/intro";
 import { useProjectSelection } from "@/components/portfolio/project-selection";
+
 import { about } from "@/content/about";
+
 import {
+  beginProjectOpenTransition,
   subscribeNavAnimation,
-  clearTransitionContext,
   peekTransitionContext,
+  type NavIntent,
 } from "@/components/portfolio/nav-intent";
+
 import type { Project } from "@/types/project";
 
 type HeroSectionProps = {
@@ -23,6 +29,7 @@ type HeroSectionProps = {
 
 export default function HeroSection({ projects }: HeroSectionProps) {
   const router = useRouter();
+
   const { activeSlug, setActiveSlug } = useProjectSelection();
 
   const initialIndex = Math.max(
@@ -30,14 +37,27 @@ export default function HeroSection({ projects }: HeroSectionProps) {
     projects.findIndex((project) => project.slug === activeSlug),
   );
 
+  const initialIntent = peekTransitionContext()?.intent ?? null;
+
   const [activeIndex, setActiveIndex] = useState(initialIndex);
   const [closing, setClosing] = useState(false);
   const [aboutExiting, setAboutExiting] = useState(false);
 
+  const [returnIntent, setReturnIntent] = useState<NavIntent | null>(
+    initialIntent,
+  );
+
+  // Nilai ini tidak di-reset setelah entry selesai.
+  // Nilai baru hanya diberikan ketika kembali dari Project Detail.
+  const [projectEntryKey, setProjectEntryKey] = useState(() =>
+    initialIntent === "home-from-project" ? 1 : 0,
+  );
+
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const aboutNavigatingRef = useRef(false);
-  const aboutWarmRef = useRef(false);
   const navigationStartedRef = useRef(false);
+  const aboutWarmRef = useRef(false);
 
   const activeProject = projects[activeIndex];
 
@@ -55,6 +75,7 @@ export default function HeroSection({ projects }: HeroSectionProps) {
       setActiveIndex(index);
 
       const next = projects[index];
+
       if (next) {
         setActiveSlug(next.slug);
       }
@@ -62,15 +83,21 @@ export default function HeroSection({ projects }: HeroSectionProps) {
     [closing, projects, setActiveSlug],
   );
 
+  // Home -> Project.
   const handleOpen = useCallback(() => {
     if (!activeProject || closing || navigationStartedRef.current) {
       return;
     }
 
     navigationStartedRef.current = true;
-    setClosing(true);
 
     clearCloseTimer();
+
+    // WAAPI About dibatalkan SEBELUM Next mengambil snapshot transisi.
+    beginProjectOpenTransition();
+
+    setReturnIntent(null);
+    setClosing(true);
 
     router.push(`/project/${activeProject.slug}` as Route, {
       transitionTypes: ["project-open"],
@@ -78,10 +105,10 @@ export default function HeroSection({ projects }: HeroSectionProps) {
   }, [activeProject, closing, router, clearCloseTimer]);
 
   const handleCollapseComplete = useCallback(() => {
-    // No-op: navigation already started immediately on click.
+    // Navigation sudah dimulai ketika card diklik.
   }, []);
 
-  // Reset state saat kembali dari project detail.
+  // Project / About -> Home.
   useEffect(() => {
     const unsubscribe = subscribeNavAnimation((phase) => {
       if (phase !== "navigating") return;
@@ -90,25 +117,36 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
       if (intent === "home-from-project") {
         clearCloseTimer();
+
         navigationStartedRef.current = false;
+
         setClosing(false);
+        setReturnIntent(intent);
+
+        // Memicu entry baru tanpa timer yang mengubah variant parent.
+        setProjectEntryKey((key) => key + 1);
       }
 
       if (intent === "home-cold") {
+        navigationStartedRef.current = false;
         aboutNavigatingRef.current = false;
+
+        setClosing(false);
         setAboutExiting(false);
+        setReturnIntent(intent);
       }
     });
 
     return unsubscribe;
   }, [clearCloseTimer]);
 
-  // Home dapat dipulihkan dari route cache. Reset state exit ketika Project
-  // Detail / About memberi sinyal bahwa navigasi kembali ke Home akan dimulai.
-  // (Duplicate useEffect removed - handled by the one above)
-
   const handleOpenAbout = useCallback(() => {
     if (aboutNavigatingRef.current) return;
+
+    // Project-open tidak boleh dialihkan ke About.
+    if (peekTransitionContext()?.intent === "project-open") {
+      return;
+    }
 
     aboutNavigatingRef.current = true;
 
@@ -120,6 +158,7 @@ export default function HeroSection({ projects }: HeroSectionProps) {
       router.push("/about" as Route, {
         transitionTypes: ["to-about"],
       });
+
       return;
     }
 
@@ -172,11 +211,12 @@ export default function HeroSection({ projects }: HeroSectionProps) {
           </div>
 
           <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-2 py-8 md:grid-cols-[1fr_0.95fr] md:gap-10 md:py-24 lg:gap-20">
-            {/* Jangan jadikan seluruh HeroIdentity satu View Transition snapshot.
-                Heading dan actions tetap dikelola oleh Framer Motion. */}
             <section className="relative z-10 flex w-full flex-col items-center md:items-start">
               <HeroIdentity
                 onOpenAbout={handleOpenAbout}
+                projectExiting={closing}
+                projectEntryKey={projectEntryKey}
+                returnIntent={returnIntent}
               />
             </section>
 

@@ -40,8 +40,8 @@ type ProjectDetailProps = {
   project: Project;
 };
 
-const BACK_BUTTON_ENTER_DURATION = 1;
-const BACK_BUTTON_EXIT_DURATION = 1;
+const BACK_BUTTON_ENTER_DURATION = 0.8;
+const BACK_BUTTON_EXIT_DURATION = 0.5; // 200ms collapse exit timing
 
 const BACK_BUTTON_EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -67,8 +67,8 @@ const infoContainerVariants: Variants = {
 
   visible: {
     transition: {
-      staggerChildren: 0.07,
-      delayChildren: 0.1,
+      staggerChildren: 0.034, // 135ms total / 4 items
+      delayChildren: 0.765, // Start setelah card 85% expanded
     },
   },
 
@@ -100,7 +100,7 @@ const infoItemVariants: Variants = {
     opacity: 0,
     y: 34,
     transition: {
-      duration: 0.24,
+      duration: 0.227, // 35% of 650ms collapse duration
       ease: [0.4, 0, 0.6, 1],
     },
   },
@@ -860,7 +860,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
         className="relative mr-0 ml-auto grid w-full max-w-[1600px] grid-cols-1 items-stretch gap-0 md:h-full md:grid-cols-[0.85fr_1.15fr] md:grid-rows-1 md:gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20"
       >
         {/* Left: project information */}
-        <section className="relative z-0 flex w-full flex-col items-start py-16 md:justify-center md:py-24">
+        <section className="relative z-0 flex w-full flex-col items-start pt-16 pb-12 md:justify-center md:py-24">
           {/* Desktop Back button */}
           <div className="absolute top-1/2 right-0 hidden translate-x-[calc(100%+0.75rem)] -translate-y-1/2 md:block lg:translate-x-[calc(100%+1rem)]">
             <motion.div
@@ -883,7 +883,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
           </div>
 
           <ViewTransition name="project-info" share="auto" default="none">
-            <div className="w-full">
+            <div className="w-full text-center md:text-left">
               <motion.div
                 initial="hidden"
                 animate={exiting ? "exit" : "visible"}
@@ -894,7 +894,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                   onAnimationComplete={(definition) =>
                     handleInfoItemAnimationComplete("category", definition)
                   }
-                  className="text-muted mb-4 flex items-center gap-2 text-[10px] tracking-[0.18em] uppercase"
+                  className="text-muted mb-4 flex items-center justify-center gap-2 text-[10px] tracking-[0.18em] uppercase md:justify-start"
                 >
                   {project.category} — {project.year}
                 </motion.div>

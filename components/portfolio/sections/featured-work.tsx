@@ -143,6 +143,12 @@ export default function FeaturedWork({
     const unsubscribe = subscribeNavAnimation((navPhase: AnimationPhase) => {
       const intent = peekTransitionContext()?.intent;
 
+      // Transisi sebelumnya dibatalkan.
+      if (navPhase === "idle") {
+        setOrchestratedExit(false);
+        return;
+      }
+
       if (navPhase === "panel-exit" && intent === "about-cold") {
         setOrchestratedExit(true);
         return;
