@@ -20,10 +20,6 @@ export const projects: Project[] = [
       "Black-box testing results demonstrated that the web-based application successfully organizes cryptocurrency educational content and information while enabling centralized content management through the Fund Small Capital platform.",
     role: "UI/UX Designer",
     tech: ["Figma", "E-learning", "Web Based App", "Dashboard UI"],
-    links: [
-      { label: "Live", href: "#" },
-      { label: "Case Study", href: "#" },
-    ],
     theme: "bg-[#d7d9d5]",
     accent: "bg-[#252822]",
         videos: [
@@ -54,8 +50,7 @@ export const projects: Project[] = [
     role: "UI/UX Designer",
     tech: ["Figma", "Brand Identity", "Web Design", "Prototyping"],
     links: [
-      { label: "Live", href: "#" },
-      { label: "Case Study", href: "#" },
+      { label: "Common Ground Fight", href: "https://commongroundproject.id/" },
     ],
     theme: "bg-[#242522]",
     accent: "bg-[#d8ff62]",
@@ -87,8 +82,7 @@ export const projects: Project[] = [
     role: "UI/UX Designer",
     tech: ["Figma", "UX Research", "Web Design", "Booking Flow"],
     links: [
-      { label: "Live", href: "#" },
-      { label: "Case Study", href: "#" },
+      { label: "Levi Camp Demo", href: "https://levicamp.tazkiyaworks.fun/" },
     ],
     theme: "bg-[#d9e0df]",
     accent: "bg-[#536d69]",

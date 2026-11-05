@@ -21,7 +21,7 @@ export async function generateMetadata({
   if (!project) return {};
 
   return {
-    title: `${project.name} — jaidwrld`,
+    title: `Mujahid Azzam ╼╾ ${project.name} `,
     description: project.description,
   };
 }

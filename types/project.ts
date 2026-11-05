@@ -32,7 +32,7 @@ export type Project = {
 
   role: string;
   tech: string[];
-  links: ProjectLink[];
+  links?: ProjectLink[];
   theme: string;
   accent: string;
 

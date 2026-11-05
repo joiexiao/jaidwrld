@@ -220,9 +220,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
     };
   }, []);
 
-  const hasLive = project.links.some(
-    (link) => link.label.toLowerCase() === "live",
-  );
+  const hasLinks = (project.links?.length ?? 0) > 0;
 
   /* -----------------------------------------------------------------------
      Lock scroll input
@@ -690,15 +688,13 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
       return;
     }
 
-    const live = project.links.find(
-      (link) => link.label.toLowerCase() === "live",
-    );
+    const link = project.links?.find((l) => l.href && l.href !== "#");
 
-    if (!live?.href || live.href === "#") {
+    if (!link?.href) {
       return;
     }
 
-    window.open(live.href, "_blank", "noopener,noreferrer");
+    window.open(link.href, "_blank", "noopener,noreferrer");
   }, [project]);
 
   /* -----------------------------------------------------------------------
@@ -995,7 +991,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                   <PortfolioButton
                     text
                     icon={ExternalLink}
-                    disabled={!hasLive}
+                    disabled={!hasLinks}
                     onClick={handleLivePreview}
                   >
                     Live Preview
@@ -1055,7 +1051,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
         <PortfolioButton
           text
           icon={ExternalLink}
-          disabled={!hasLive}
+          disabled={!hasLinks}
           onClick={handleLivePreview}
         >
           Live Preview

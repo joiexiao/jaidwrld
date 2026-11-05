@@ -224,7 +224,7 @@ export default function IdentityHeading({
       >
         <TextType
           as="p"
-          text={["Product Designer", "Graphic Designer", "Frontend Developer"]}
+          text={["UI/UX Designer", "Graphic Designer", "Frontend Developer"]}
           typingSpeed={75}
           deletingSpeed={35}
           pauseDuration={1800}

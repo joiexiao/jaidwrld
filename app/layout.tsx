@@ -9,7 +9,7 @@ const rubik = Rubik({
 });
 
 export const metadata: Metadata = {
-  title: "Jaidwrld",
+  title: "Mujahid Azzam",
   description: "Multidisciplinary designer & developer.",
 };
 
