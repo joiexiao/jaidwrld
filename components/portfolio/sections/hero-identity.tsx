@@ -55,7 +55,7 @@ const projectActionsItemVariants: Variants = {
     opacity: 1,
     y: 0,
     transition: {
-      delay: 0.867, // 765ms + 3 x 34ms
+      delay: 0.267, // 765ms + 3 x 34ms
       duration: 0.48,
       ease: [0.25, 0.8, 0.25, 1],
     },
@@ -318,9 +318,11 @@ export default function HeroIdentity({
               style={{
                 viewTransitionName: "hero-home-actions",
               }}
-              initial={isProjectEntry ? "hidden" : false}
+              initial={isProjectEntry ? "visible" : false}
               animate={isProjectEntry ? "visible" : undefined}
               variants={isProjectEntry ? projectActionsItemVariants : undefined}
+              layoutId="hero-home-actions"
+              transition={isProjectEntry ? { duration: 0, delay: 0 } : undefined}
             >
               {/* Controller tombol asli untuk intro dan About. */}
               <motion.div

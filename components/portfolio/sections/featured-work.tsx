@@ -27,7 +27,7 @@ type FeaturedWorkProps = {
 };
 
 const FAN_CLOSE_MS = 300;
-const PROJECT_RETURN_MORPH_MS = 1000;
+const PROJECT_RETURN_MORPH_MS = 450;
 
 type ReturnFanPhase = "closed" | "idle";
 
@@ -112,6 +112,12 @@ export default function FeaturedWork({
     useState<ReturnFanPhase>("closed");
   const [orchestratedExit, setOrchestratedExit] = useState(false);
 
+  // morphClose (radius dari expanded) bertahan sedikit lebih lama dari
+  // timer fan (450ms) agar class tidak lepas sebelum View Transition selesai.
+  const [morphCloseActive, setMorphCloseActive] = useState(
+    () => initialIntent === "home-from-project",
+  );
+
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
     const update = () => setIsDesktop(media.matches);
@@ -128,6 +134,7 @@ export default function FeaturedWork({
     setReturnFanPhase("closed");
     const timer = window.setTimeout(() => {
       setReturnFanPhase("idle");
+      setMorphCloseActive(false);
     }, PROJECT_RETURN_MORPH_MS);
 
     return () => window.clearTimeout(timer);
@@ -162,6 +169,8 @@ export default function FeaturedWork({
         setColdReturn(true);
         setAboutReturn(false);
         setReturnFanPhase("closed");
+        setMorphCloseActive(true);
+        window.setTimeout(() => setMorphCloseActive(false), 550);
         setReturnAnimationKey((key) => key + 1);
       } else if (intent === "home-cold") {
         setColdReturn(false);
@@ -282,6 +291,7 @@ export default function FeaturedWork({
             activeIndex={activeIndex}
             onActiveIndexChange={onActiveIndexChange}
             closing={closing || returnClosing}
+            morphClose={morphCloseActive}
             onOpen={onOpen}
             onCollapseComplete={onCollapseComplete}
             onPrefetch={onPrefetch}

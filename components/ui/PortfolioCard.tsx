@@ -1,12 +1,19 @@
 "use client";
 
-import { useState, useEffect, useRef, type PointerEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type PointerEvent,
+} from "react";
 import { ViewTransition } from "react";
 
 import Image from "next/image";
 import { motion } from "framer-motion";
 import type { Project } from "@/types/project";
 import { useMagnetic } from "@/hooks/use-magnetic";
+import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
 
 type PortfolioCardProps = {
   project: Project;
@@ -17,6 +24,8 @@ type PortfolioCardProps = {
   tilt?: number;
   expanded?: boolean;
   closing?: boolean;
+  /** Morph collapse dari project: mulai dari radius expanded. */
+  morphClose?: boolean;
   enableLayoutId?: boolean;
   onActivate?: () => void;
   /** Dipanggil setelah animasi collapse selesai. */
@@ -69,6 +78,7 @@ export default function PortfolioCard({
   tilt = 7,
   expanded = false,
   closing = false,
+  morphClose = false,
   enableLayoutId = true,
   onActivate,
   onCollapseComplete,
@@ -102,16 +112,17 @@ export default function PortfolioCard({
   const collapsed = expanded || closing;
   const fanOpen = (hovered || previewFan) && !collapsed;
 
-  // Pause video saat transition start (expanded atau closing)
-  useEffect(() => {
+  // Pause video saat transition start (expanded atau closing).
+  // useLayoutEffect agar pause terjadi sebelum snapshot View Transition.
+  useLayoutEffect(() => {
     if (collapsed) {
       coverVideoRef.current?.pause();
       backVideoRefs.current.forEach((video) => video.pause());
     }
   }, [collapsed]);
 
-  // Resume video saat kembali ke normal
-  useEffect(() => {
+  // Resume video saat kembali ke normal.
+  useLayoutEffect(() => {
     if (!collapsed) {
       coverVideoRef.current?.play().catch(() => {});
       backVideoRefs.current.forEach((video) => {
@@ -119,6 +130,24 @@ export default function PortfolioCard({
       });
     }
   }, [collapsed]);
+
+  // Collapse dari project: pause sebelum snapshot, lalu autoplay setelah
+  // morph card benar-benar selesai.
+  useLayoutEffect(() => {
+    if (!morphClose) {
+      return;
+    }
+
+    coverVideoRef.current?.pause();
+    backVideoRefs.current.forEach((video) => video.pause());
+
+    void waitForProjectCoverMorph().then(() => {
+      coverVideoRef.current?.play().catch(() => {});
+      backVideoRefs.current.forEach((video) => {
+        video.play().catch(() => {});
+      });
+    });
+  }, [morphClose]);
 
   // Tampilkan kembali back layers ketika card kembali ke kondisi normal.
   useEffect(() => {
@@ -154,7 +183,7 @@ export default function PortfolioCard({
       style={{
         transform: fanOpen ? "translateY(-3px) scale(1.01)" : "none",
       }}
-      className={`relative z-10 block cursor-pointer ${CARD_SIZE} origin-bottom overflow-hidden rounded-[var(--card-radius)] text-left ${project.theme}`}
+      className={`relative z-10 block cursor-pointer ${CARD_SIZE} origin-bottom overflow-hidden rounded-[var(--card-radius)] text-left ${project.theme} ${morphClose ? "project-card-collapse-radius" : ""}`}
     >
       {cover?.type === "video" ? (
         <video

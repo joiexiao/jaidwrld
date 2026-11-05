@@ -18,9 +18,20 @@
 
   --solid: #FEFEFE;
 
-  /* Shared project-card transition timeline */
-  --project-open-duration: 900ms;
-  --project-close-duration: 650ms;
+  /* Durasi shared card morph */
+  --project-card-open-duration: 450ms;
+  --project-card-close-duration: 450ms;
+
+  /* Panel (info, back button, dock) punya timeline sendiri, terpisah dari card. */
+  --project-panel-open-duration: 900ms;
+  --project-panel-close-duration: 650ms;
+
+  /* Expanded: slow di awal, akselerasi lebih terasa di akhir */
+  --project-open-ease: cubic-bezier(0.55, 0.15, 0.66, 0.9);
+
+  /* Collapsed: cepat di awal, lalu melambat secara bertahap */
+  --project-close-ease: cubic-bezier(0.25, 0.18, 0.54, 0.82);
+
   --project-transition-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Card rounded radius for animations */
@@ -108,16 +119,27 @@ html:has([data-portfolio])::-webkit-scrollbar {
   }
 }
 
+/* Saat collapse, card Home dipaksa mulai dari radius expanded supaya
+   snapshot yang ditangkap View Transition ikut punya sudut 44px. Tanpa ini
+   radius snapshot sudah 34px dan animasi clip 44 -> 34 tidak terlihat. */
+.project-card-collapse-radius {
+  animation:
+    project-cover-radius-close
+    var(--project-card-close-duration)
+    var(--project-close-ease)
+    both;
+}
+
 ::view-transition-group(.morph-open) {
-  animation-duration: var(--project-open-duration);
+  animation-duration: var(--project-card-open-duration);
   animation-delay: 0ms;
-  animation-timing-function: var(--project-transition-ease);
+  animation-timing-function: var(--project-open-ease);
 }
 
 ::view-transition-group(.morph-close) {
-  animation-duration: var(--project-close-duration);
+  animation-duration: var(--project-card-close-duration);
   animation-delay: 0ms;
-  animation-timing-function: var(--project-transition-ease);
+  animation-timing-function: var(--project-close-ease);
 }
 
 ::view-transition-image-pair(.morph-open) {
@@ -125,8 +147,8 @@ html:has([data-portfolio])::-webkit-scrollbar {
   isolation: isolate;
   animation:
     project-cover-radius-open
-    var(--project-open-duration)
-    var(--project-transition-ease)
+    var(--project-card-open-duration)
+    var(--project-open-ease)
     both;
 }
 
@@ -135,8 +157,8 @@ html:has([data-portfolio])::-webkit-scrollbar {
   isolation: isolate;
   animation:
     project-cover-radius-close
-    var(--project-close-duration)
-    var(--project-transition-ease)
+    var(--project-card-close-duration)
+    var(--project-close-ease)
     both;
 }
 
@@ -175,7 +197,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
    Setiap item: 227ms
    Stagger: 50ms
    Total sequence: 377ms
-   Card expanded: 900ms
+   Card expanded: 450ms (slow → fast)
 --------------------------------------------------------------------------- */
 
 @keyframes hero-home-project-exit {
@@ -196,6 +218,14 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-group(hero-home-role),
 ::view-transition-group(hero-home-actions) {
   animation: none;
+  /* Hero text/button harus tampil di atas card morph yang menutupi area kiri. */
+  z-index: 2;
+}
+
+/* Card cover morph berada di bawah hero text/button. */
+::view-transition-group(.morph-open),
+::view-transition-group(.morph-close) {
+  z-index: 1;
 }
 
 /* Default: tidak ada animasi tambahan di luar project-open. */
@@ -210,14 +240,16 @@ html:has([data-portfolio])::-webkit-scrollbar {
   animation: none;
 }
 
-/*
- * Timeline 900ms:
- *
- * Actions: 523 -> 750ms
- * Role:    573 -> 800ms
- * Name:    623 -> 850ms
- * Status:  673 -> 900ms
- */
+/* Timeline:
+   Actions: 0 -> 227ms
+   Role:    50 -> 277ms
+   Name:    100 -> 327ms
+   Status:  150 -> 377ms
+
+   Duration per item: 227ms
+   Stagger: 50ms
+   Total sequence: 377ms
+*/
 
 :root:active-view-transition-type(project-open)::view-transition-old(
   hero-home-actions
@@ -226,7 +258,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
     hero-home-project-exit
     227ms
     cubic-bezier(0.4, 0, 0.6, 1)
-    calc(var(--project-open-duration) - 377ms)
+    0ms
     both;
 }
 
@@ -237,7 +269,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
     hero-home-project-exit
     227ms
     cubic-bezier(0.4, 0, 0.6, 1)
-    calc(var(--project-open-duration) - 327ms)
+    50ms
     both;
 }
 
@@ -248,7 +280,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
     hero-home-project-exit
     227ms
     cubic-bezier(0.4, 0, 0.6, 1)
-    calc(var(--project-open-duration) - 277ms)
+    100ms
     both;
 }
 
@@ -259,7 +291,88 @@ html:has([data-portfolio])::-webkit-scrollbar {
     hero-home-project-exit
     227ms
     cubic-bezier(0.4, 0, 0.6, 1)
-    calc(var(--project-open-duration) - 227ms)
+    150ms
+    both;
+}
+
+/* ---------------------------------------------------------------------------
+   Hero Identity: Project -> Home (collapse)
+
+   Entrance dikelola CSS View Transition, bukan Framer Motion.
+   Hanya aktif pada transition type "project-close".
+
+   Item (reversed stagger):
+   1. Status
+   2. Name
+   3. Role
+   4. Actions
+
+   Setiap item: 227ms
+   Stagger: 50ms
+   Total sequence: 377ms
+   Card collapsed: 450ms (fast → slow)
+ --------------------------------------------------------------------------- */
+
+@keyframes hero-home-project-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-34px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Timeline (reversed):
+   Status: 0 -> 227ms
+   Name:   50 -> 277ms
+   Role:   100 -> 327ms
+   Actions: 150 -> 377ms
+*/
+
+:root:active-view-transition-type(project-close)::view-transition-new(
+  hero-home-status
+) {
+  animation:
+    hero-home-project-enter
+    227ms
+    cubic-bezier(0.4, 0, 0.6, 1)
+    0ms
+    both;
+}
+
+:root:active-view-transition-type(project-close)::view-transition-new(
+  hero-home-name
+) {
+  animation:
+    hero-home-project-enter
+    227ms
+    cubic-bezier(0.4, 0, 0.6, 1)
+    50ms
+    both;
+}
+
+:root:active-view-transition-type(project-close)::view-transition-new(
+  hero-home-role
+) {
+  animation:
+    hero-home-project-enter
+    227ms
+    cubic-bezier(0.4, 0, 0.6, 1)
+    100ms
+    both;
+}
+
+:root:active-view-transition-type(project-close)::view-transition-new(
+  hero-home-actions
+) {
+  animation:
+    hero-home-project-enter
+    227ms
+    cubic-bezier(0.4, 0, 0.6, 1)
+    150ms
     both;
 }
 
@@ -312,7 +425,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-new(project-info-actions) {
   animation:
     project-info-item-enter
-    var(--project-open-duration)
+    var(--project-panel-open-duration)
     var(--project-transition-ease)
     0ms
     both;
@@ -324,7 +437,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-old(project-info-actions) {
   animation:
     project-info-item-exit
-    var(--project-close-duration)
+    var(--project-panel-close-duration)
     var(--project-transition-ease)
     0ms
     both;
@@ -362,7 +475,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-new(project-back-button) {
   animation:
     project-back-enter
-    var(--project-open-duration)
+    var(--project-panel-open-duration)
     var(--project-transition-ease)
     0ms
     both;
@@ -371,7 +484,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-old(project-back-button) {
   animation:
     project-back-exit
-    var(--project-close-duration)
+    var(--project-panel-close-duration)
     var(--project-transition-ease)
     0ms
     both;
@@ -408,7 +521,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-new(project-mobile-dock) {
   animation:
     project-dock-enter
-    var(--project-open-duration)
+    var(--project-panel-open-duration)
     var(--project-transition-ease)
     0ms
     both;
@@ -417,7 +530,7 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-old(project-mobile-dock) {
   animation:
     project-dock-exit
-    var(--project-close-duration)
+    var(--project-panel-close-duration)
     var(--project-transition-ease)
     0ms
     both;

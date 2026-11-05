@@ -14,23 +14,27 @@ import { motion } from "framer-motion";
 import { gsap } from "gsap";
 
 import type { Project } from "@/types/project";
+import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
 
 export type ProjectGalleryHandle = {
   scrollToFirstCard(options?: { smooth?: boolean }): Promise<void>;
   animateExtraCardsOut(): Promise<void>;
+  animateExtraCardsIn(): Promise<void>;
   cancelScroll: () => void;
+  pauseVideos: () => void;
 };
 
 type ProjectGalleryProps = {
   project: Project;
   view: "gallery" | "detail";
+  /** True saat route ini masuk lewat morph project-open. */
+  morphOpen?: boolean;
   onToggleView: () => void;
 };
 
 const TOP_OFFSET = 32;
-const GALLERY_ENTER_DELAY = 0.9;
-const GALLERY_ENTER_DURATION = 0.45;
-const GALLERY_EXIT_DURATION = 0.227; // 35% of 650ms collapse
+const GALLERY_ENTER_DURATION = 0.4; // 400ms (fade + slide up)
+const GALLERY_EXIT_DURATION = 0.227; // tetap cepat untuk collapse
 
 const SCROLL_KEYS = new Set([
   "ArrowUp",
@@ -50,7 +54,12 @@ const COVER_TRANSITION_SHARE = {
 } as const;
 
 const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
-  function ProjectGallery({ project, view, onToggleView }, ref) {
+  function ProjectGallery({
+    project,
+    view,
+    morphOpen = false,
+    onToggleView,
+  }, ref) {
     const galleryRef = useRef<HTMLUListElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const detailRef = useRef<HTMLDivElement>(null);
@@ -60,21 +69,79 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
     const extraExitTweenRef = useRef<gsap.core.Tween | null>(null);
     const extraExitResolveRef = useRef<(() => void) | null>(null);
 
-    // Mencegah entrance gallery dibuat ulang ketika kembali dari detail.
-    const hasPlayedGalleryEntrance = useRef(false);
-    const previousSlugRef = useRef(project.slug);
-
-    // Reset entrance hanya jika project benar-benar berganti.
-    if (previousSlugRef.current !== project.slug) {
-      previousSlugRef.current = project.slug;
-      hasPlayedGalleryEntrance.current = false;
-    }
+    // Entrance extra cards hanya sekali per route, bukan setiap toggle
+    // Gallery ⇄ Detail. Tanpa guard ini, kembali dari Detail membuat extra
+    // cards tersembunyi lagi dan menunggu delay entrance.
+    const hasPlayedEntranceRef = useRef(false);
 
     useImperativeHandle(ref, () => {
       const cancelScroll = () => {
         cancelScrollRef.current?.();
         cancelScrollRef.current = null;
       };
+
+      const pauseVideos = () => {
+        contentRef.current?.querySelectorAll("video").forEach((video) => {
+          video.pause();
+        });
+      };
+
+      function animateExtraCardsIn(): Promise<void> {
+        const gallery = galleryRef.current;
+        const extraCards = gallery?.querySelectorAll<HTMLElement>(
+          "[data-gallery-extra]",
+        );
+
+        if (!extraCards || extraCards.length === 0) {
+          return Promise.resolve();
+        }
+
+        // Sudah pernah masuk di route ini: jangan reset & animasi ulang
+        // hanya karena toggle Gallery ⇄ Detail.
+        if (hasPlayedEntranceRef.current) {
+          return Promise.resolve();
+        }
+
+        // Hentikan entrance lama jika ada
+        galleryEntranceTweenRef.current?.kill();
+        galleryEntranceTweenRef.current = null;
+
+        const reduceMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+
+        if (reduceMotion) {
+          gsap.set(extraCards, {
+            autoAlpha: 1,
+            y: 0,
+            clearProps: "transform,opacity,visibility",
+          });
+          hasPlayedEntranceRef.current = true;
+          return Promise.resolve();
+        }
+
+        // Reset state untuk entrance
+        gsap.set(extraCards, {
+          autoAlpha: 0,
+          y: 48,
+        });
+
+        hasPlayedEntranceRef.current = true;
+
+        return new Promise<void>((resolve) => {
+          galleryEntranceTweenRef.current = gsap.to(extraCards, {
+            autoAlpha: 1,
+            y: 0,
+            duration: GALLERY_ENTER_DURATION,
+            delay: 0,
+            stagger: 0,
+            ease: "power3.out",
+            clearProps: "transform,opacity,visibility",
+            onComplete: resolve,
+            onInterrupt: resolve,
+          });
+        });
+      }
 
       function animateExtraCardsOut(): Promise<void> {
         const gallery = galleryRef.current;
@@ -326,9 +393,39 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
       return {
         scrollToFirstCard,
         animateExtraCardsOut,
+        animateExtraCardsIn,
         cancelScroll,
+        pauseVideos,
       };
     }, []);
+
+    // Saat masuk lewat morph project-open: pause video sebelum paint supaya
+    // tidak ikut "bergerak" di dalam snapshot, lalu autoplay setelah morph
+    // card benar-benar selesai.
+    useLayoutEffect(() => {
+      if (!morphOpen) {
+        return;
+      }
+
+      const videos = contentRef.current?.querySelectorAll("video");
+      videos?.forEach((video) => {
+        video.pause();
+      });
+
+      let cancelled = false;
+
+      void waitForProjectCoverMorph().then(() => {
+        if (cancelled) return;
+
+        videos?.forEach((video) => {
+          video.play().catch(() => {});
+        });
+      });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [morphOpen]);
 
     // Detail text entrance animation — dipertahankan seperti sebelumnya.
     useLayoutEffect(() => {
@@ -368,20 +465,25 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
     }, [project.slug, view]);
 
     /*
-     * Extra gallery cards baru muncul setelah shared first card selesai morph.
-     * Main card morph + panel/back entrance = 1000ms.
-     * Sesudah itu extra cards masuk dari bawah selama 450ms.
+     * Extra gallery cards awalnya tersembunyi, akan dianimasikan masuk
+     * oleh animateExtraCardsIn() setelah morph selesai.
      */
+
+    // Project baru = timeline baru, entrance boleh dimainkan lagi.
     useLayoutEffect(() => {
-      if (
-        view !== "gallery" ||
-        !galleryRef.current ||
-        hasPlayedGalleryEntrance.current
-      ) {
+      hasPlayedEntranceRef.current = false;
+    }, [project.slug]);
+
+    useLayoutEffect(() => {
+      if (view !== "gallery" || !galleryRef.current) {
         return;
       }
 
-      hasPlayedGalleryEntrance.current = true;
+      // Entrance sudah pernah dimainkan di route ini: jangan sembunyikan lagi
+      // saat kembali dari Detail, cukup tampilkan langsung.
+      if (hasPlayedEntranceRef.current) {
+        return;
+      }
 
       const gallery = galleryRef.current;
       const extraCards = gallery.querySelectorAll<HTMLElement>(
@@ -390,48 +492,16 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
 
       if (extraCards.length === 0) return;
 
-      const reduceMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-
-      if (reduceMotion) {
-        gsap.set(extraCards, {
-          autoAlpha: 1,
-          y: 0,
-          clearProps: "transform,opacity,visibility",
-        });
-        return;
-      }
-
-      const context = gsap.context(() => {
-        // useLayoutEffect + gsap.set mencegah extra cards flash sebelum delay.
-        gsap.set(extraCards, {
-          autoAlpha: 0,
-          y: 48,
-        });
-
-        galleryEntranceTweenRef.current = gsap.to(extraCards, {
-          autoAlpha: 1,
-          y: 0,
-          duration: GALLERY_ENTER_DURATION,
-          delay: GALLERY_ENTER_DELAY,
-          stagger: 0,
-          ease: "power3.out",
-          clearProps: "transform,opacity,visibility",
-        });
-      }, gallery);
+      // Set initial hidden state - akan di-animate oleh animateExtraCardsIn()
+      gsap.set(extraCards, {
+        autoAlpha: 0,
+        y: 48,
+      });
 
       return () => {
-        galleryEntranceTweenRef.current?.kill();
-        galleryEntranceTweenRef.current = null;
-
-        // Jika user membuka Detail sebelum entrance selesai, jangan tinggalkan
-        // extra cards dalam keadaan tersembunyi ketika kembali ke Gallery.
         gsap.set(extraCards, {
           clearProps: "transform,opacity,visibility",
         });
-
-        context.revert();
       };
     }, [project.slug, view]);
 
@@ -492,7 +562,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
         aria-label={`Beralih ke detail project ${project.name}`}
         onClick={onToggleView}
         onKeyDown={handleCardKeyDown}
-        className="relative aspect-square w-full shrink-0 cursor-pointer overflow-hidden rounded-[44px]"
+        className="relative aspect-square w-full shrink-0 cursor-pointer overflow-hidden rounded-[var(--card-radius-expanded)]"
       >
         {type === "video" ? (
           <video
@@ -561,7 +631,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
                 aria-label={`Kembali ke gallery ${project.name}`}
                 onClick={onToggleView}
                 onKeyDown={handleCardKeyDown}
-                className="bg-solid text-foreground relative flex aspect-square w-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-[44px] p-6 shadow-sm sm:p-8 md:p-9 lg:p-10"
+                className="bg-solid text-foreground relative flex aspect-square w-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-[var(--card-radius-expanded)] p-6 shadow-sm sm:p-8 md:p-9 lg:p-10"
               >
                 <h3
                   data-detail-text

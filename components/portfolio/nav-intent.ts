@@ -3,6 +3,8 @@
  * nav-intent.ts — Navigation Intent & Transition Coordinator
  */
 
+import { flushSync } from "react-dom";
+
 export type NavIntent =
   | "about-cold"
   | "home-cold"
@@ -318,6 +320,12 @@ async function completeExitTransition(
   emitPhase("navigating");
 
   // Mencegah callback navigasi lama setelah transisi digantikan.
+  if (transitionId !== transitionVersion) return;
+
+  // Flush setState normal-priority dari emitPhase sebelum navigasi,
+  // agar commit navigasi murni transition lane (type di-claim oleh React).
+  flushSync(() => {});
+
   if (transitionId !== transitionVersion) return;
 
   onNavigate();

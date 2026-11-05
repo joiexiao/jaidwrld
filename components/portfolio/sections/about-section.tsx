@@ -574,7 +574,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
               initial={{ opacity: 0, y: 40 }}
               animate={leaving ? { opacity: 0, y: -40 } : { opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-              className="-mt-[42px] w-full pb-24 md:-mt-[54px] md:w-[125%] lg:w-[120%]"
+              className="pb:12 -mt-[42px] w-full md:-mt-[54px] md:w-[125%] md:pb-24 lg:w-[120%]"
             >
               <div
                 className="font-regular text-xl sm:text-2xl md:text-3xl lg:text-3xl [&_em]:italic [&_strong]:font-semibold"

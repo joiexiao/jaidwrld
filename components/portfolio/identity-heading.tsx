@@ -16,14 +16,14 @@ type IdentityHeadingProps = {
 const projectHeadingContainerVariants: Variants = {
   hidden: {
     transition: {
-      delayChildren: 0.765,
+      delayChildren: 0.165,
       staggerChildren: 0.034,
     },
   },
 
   visible: {
     transition: {
-      delayChildren: 0.765,
+      delayChildren: 0.165,
       staggerChildren: 0.034,
     },
   },
@@ -40,7 +40,7 @@ const projectItemVariants: Variants = {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.48,
+      duration: 0.35,
       ease: [0.25, 0.8, 0.25, 1],
     },
   },
@@ -108,9 +108,15 @@ export default function IdentityHeading({
   return (
     <motion.div
       className="w-full text-center md:text-left"
+      layout="position"
+      transition={
+        projectEntry
+          ? { duration: 0, delayChildren: 0, staggerChildren: 0 }
+          : undefined
+      }
       style={{ transformOrigin: "center top" }}
-      initial={projectEntry ? "hidden" : active ? "hidden" : false}
-      animate={projectEntry ? "visible" : headingState}
+      initial={projectEntry ? "visible" : active ? "hidden" : false}
+      animate={projectEntry || projectExiting ? "visible" : headingState}
       variants={
         projectEntry ? projectHeadingContainerVariants : headingVariants
       }
@@ -133,6 +139,7 @@ export default function IdentityHeading({
         initial={projectEntry ? undefined : active ? "hidden" : false}
         animate={projectEntry ? undefined : showStatus ? "visible" : "hidden"}
         variants={projectEntry ? projectItemVariants : statusVariants}
+        transition={projectEntry ? { duration: 0 } : undefined}
       >
         <span className="relative inline-flex size-1.5 shrink-0 -translate-y-[1px]">
           {/* Outer Dot */}
@@ -200,6 +207,7 @@ export default function IdentityHeading({
           viewTransitionName: "hero-home-name",
         }}
         variants={projectEntry ? projectItemVariants : undefined}
+        transition={projectEntry ? { duration: 0 } : undefined}
         className="font-regular text-2xl sm:text-3xl md:w-[125%] md:text-4xl lg:w-[140%] lg:text-4xl"
       >
         Mujahid Azzam Darmawan
@@ -211,6 +219,7 @@ export default function IdentityHeading({
           viewTransitionName: "hero-home-role",
         }}
         variants={projectEntry ? projectItemVariants : undefined}
+        transition={projectEntry ? { duration: 0 } : undefined}
         className="mt-2"
       >
         <TextType

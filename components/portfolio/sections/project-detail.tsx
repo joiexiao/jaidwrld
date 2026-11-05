@@ -32,6 +32,7 @@ import { useProjectSelection } from "@/components/portfolio/project-selection";
 import {
   clearTransitionContext,
   orchestrateExitToHome,
+  peekTransitionContext,
 } from "@/components/portfolio/nav-intent";
 
 import type { Project } from "@/types/project";
@@ -40,16 +41,30 @@ type ProjectDetailProps = {
   project: Project;
 };
 
-const BACK_BUTTON_ENTER_DURATION = 0.8;
-const BACK_BUTTON_EXIT_DURATION = 0.5; // 200ms collapse exit timing
+/* ============================================================================
+   Expansion Timing — Disinkronkan dengan morph duration
+   - morph-open: 450ms (slow → fast)
+   - morph-close: 450ms (fast → slow)
+
+   Timeline panel (terpisah dari card morph):
+   - Back button entrance: 900ms
+   - Info items: delay 500ms, durasi 350ms per item
+   - Extra cards: mulai 85% (≈383ms) dari morph
+   ============================================================================ */
+
+const MORPH_DURATION_MS = 450; // sync dengan globals.css --project-card-open-duration
+const EXTRA_CARDS_ENTRY_START = 0.85; // 85% ≈ 383ms
+
+const BACK_BUTTON_ENTER_DURATION = 0.9; // 900ms (panel-open)
+const BACK_BUTTON_EXIT_DURATION = 0.5; // 500ms (tetap cepat)
 
 const BACK_BUTTON_EASE = [0.16, 1, 0.3, 1] as const;
 
 const GALLERY_COMMIT_FALLBACK_MS = 500;
-const VIEW_TRANSITION_FALLBACK_MS = 1000;
-const TEXT_EXIT_FALLBACK_MS = 1200;
-const BACK_BUTTON_EXIT_FALLBACK_MS = 1300;
-const SCROLL_FALLBACK_MS = 1400;
+const VIEW_TRANSITION_FALLBACK_MS = 1000; // 450ms morph + buffer
+const TEXT_EXIT_FALLBACK_MS = 1500;
+const BACK_BUTTON_EXIT_FALLBACK_MS = 1500;
+const SCROLL_FALLBACK_MS = 2000; // buffer auto-scroll (tween 500ms)
 
 const SCROLL_KEYS = new Set([
   "ArrowUp",
@@ -67,8 +82,8 @@ const infoContainerVariants: Variants = {
 
   visible: {
     transition: {
-      staggerChildren: 0.034, // 135ms total / 4 items
-      delayChildren: 0.765, // Start setelah card 85% expanded
+      staggerChildren: 0.034,
+      delayChildren: 0.5, // 500ms setelah panel mulai
     },
   },
 
@@ -91,7 +106,7 @@ const infoItemVariants: Variants = {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.48,
+      duration: 0.35, // 350ms (lebih cepat agar selesai sebelum morph)
       ease: [0.25, 0.8, 0.25, 1],
     },
   },
@@ -100,7 +115,7 @@ const infoItemVariants: Variants = {
     opacity: 0,
     y: 34,
     transition: {
-      duration: 0.227, // 35% of 650ms collapse duration
+      duration: 0.227, // tetap cepat untuk collapse
       ease: [0.4, 0, 0.6, 1],
     },
   },
@@ -149,6 +164,12 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
   const backButtonRef = useRef<HTMLDivElement>(null);
 
   const projectGalleryRef = useRef<ProjectGalleryHandle>(null);
+
+  // Intent awal route ini: true saat masuk lewat morph project-open.
+  // Dibaca sekali saat render sebelum effect clearTransitionContext berjalan.
+  const [morphOpen] = useState(
+    () => peekTransitionContext()?.intent === "project-open",
+  );
 
   const exitingRef = useRef(false);
   const backSequencePendingRef = useRef(false);
@@ -386,7 +407,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
      agar tidak bentrok dengan transform milik Framer Motion.
   ----------------------------------------------------------------------- */
 
-  const startBackExit = useCallback(() => {
+  const startBackExit = useCallback(async () => {
     if (exitingRef.current) {
       return;
     }
@@ -396,6 +417,9 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
 
     // Tidak boleh ada tween scroll yang tertinggal.
     projectGalleryRef.current?.cancelScroll();
+
+    // Video detail berhenti sebelum panel exit dan morph collapse.
+    projectGalleryRef.current?.pauseVideos();
 
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -470,6 +494,14 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
     }
 
     /**
+     * Tunggu panel exit (teks + tombol) SELESAI dulu,
+     * BARU trigger View Transition (card morph).
+     * Ini mencegah View Transition menangkap panel sebagai static image
+     * sebelum animasi exit kelihatan.
+     */
+    await Promise.all([boundedTextExit, boundedButtonExit]);
+
+    /**
      * Navigator menunggu kedua animasi:
      * - Exit teks informasi.
      * - Exit tombol Back.
@@ -482,7 +514,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
           transitionTypes: ["project-close"],
         }),
       [],
-      [boundedTextExit, boundedButtonExit],
+      [],
       "project",
     );
   }, [router]);
@@ -529,6 +561,29 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
 
     await nextFrame();
   }, []);
+
+  /* -----------------------------------------------------------------------
+     Trigger extra cards entrance setelah morph selesai
+   ----------------------------------------------------------------------- */
+  useEffect(() => {
+    if (view !== "gallery" || !projectGalleryRef.current) {
+      return;
+    }
+
+    const enterExtraCards = async () => {
+      // Mulai di X% morph duration (contoh: 85% ≈ 383ms)
+      await new Promise((r) =>
+        setTimeout(r, MORPH_DURATION_MS * EXTRA_CARDS_ENTRY_START),
+      );
+
+      // Animate extra cards masuk
+      if (projectGalleryRef.current && !exitingRef.current) {
+        await projectGalleryRef.current.animateExtraCardsIn();
+      }
+    };
+
+    enterExtraCards();
+  }, [view, project.slug]);
 
   /* -----------------------------------------------------------------------
      Back sequence
@@ -962,6 +1017,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
               ref={projectGalleryRef}
               project={project}
               view={view}
+              morphOpen={morphOpen}
               onToggleView={handleToggleView}
             />
           </motion.div>

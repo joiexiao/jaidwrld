@@ -11,6 +11,8 @@ type ProjectCarouselProps = {
   onActiveIndexChange: (index: number) => void;
   /** Fase menutup fan sebelum navigasi. */
   closing?: boolean;
+  /** Morph collapse dari project: radius card mulai dari expanded. */
+  morphClose?: boolean;
   /** Callback saat card aktif diklik. */
   onOpen?: () => void;
   /** Dipanggil setelah animasi collapse selesai. */
@@ -39,6 +41,7 @@ export default function ProjectCarousel({
   activeIndex,
   onActiveIndexChange,
   closing = false,
+  morphClose = false,
   onOpen,
   onCollapseComplete,
   onPrefetch,
@@ -292,7 +295,7 @@ export default function ProjectCarousel({
                 : projectCount - Math.abs(distance),
               opacity,
               visibility: isVisible ? "visible" : "hidden",
-              pointerEvents: isActive && !closing ? "auto" : "none",
+              pointerEvents: isActive && !closing && !morphClose ? "auto" : "none",
               transform: `
                 translate3d(0, calc(-50% + ${offsetY}px), 0)
                 scale(${scale})
@@ -312,6 +315,7 @@ export default function ProjectCarousel({
             <PortfolioCard
               project={project}
               closing={isActive && closing}
+              morphClose={isActive && morphClose}
               enableLayoutId={enableLayoutId}
               onActivate={isActive ? onOpen : undefined}
               onCollapseComplete={isActive ? onCollapseComplete : undefined}

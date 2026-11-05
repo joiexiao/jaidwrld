@@ -57,6 +57,7 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
   const aboutNavigatingRef = useRef(false);
   const navigationStartedRef = useRef(false);
+  const returnClosingRef = useRef(false);
   const aboutWarmRef = useRef(false);
 
   const activeProject = projects[activeIndex];
@@ -85,7 +86,12 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
   // Home -> Project.
   const handleOpen = useCallback(() => {
-    if (!activeProject || closing || navigationStartedRef.current) {
+    if (
+      !activeProject ||
+      closing ||
+      navigationStartedRef.current ||
+      returnClosingRef.current
+    ) {
       return;
     }
 
@@ -122,6 +128,13 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
         setClosing(false);
         setReturnIntent(intent);
+
+        // Blokir re-open selama window collapse morph (450ms + buffer)
+        // agar klik tidak membatalkan morph yang sedang berjalan.
+        returnClosingRef.current = true;
+        window.setTimeout(() => {
+          returnClosingRef.current = false;
+        }, 550);
 
         // Memicu entry baru tanpa timer yang mengubah variant parent.
         setProjectEntryKey((key) => key + 1);
