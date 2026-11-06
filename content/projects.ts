@@ -3,8 +3,41 @@ import type { Project } from "@/types/project";
 
 export const projects: Project[] = [
   {
-    slug: "fundsmallcapital",
+    slug: "common-ground-fight",
     number: "01",
+    name: "Common Ground Fight",
+    category: "Combat Sports Platform",
+    year: "2026",
+    description:
+      "An event management platform for combat sports, covering the workflows behind event operations, ticketing, and administration.",
+    about:
+      "Common Ground Fight is a combat sports event brand focused on organizing fight events that bring together fighters, enthusiasts, and audiences. Through its events, Common Ground Fight provides a platform for fighters to showcase their skills, compete, and engage with the growing combat sports community.",
+    challenge:
+      "How can we create a centralized platform that simplifies combat sports event management while providing a seamless experience for fighters, audiences, and organizers across different devices?",
+    solution:
+      "Organized event-related features into dedicated sections for fighter registration, match scheduling, ticket purchasing, QR-code check-in, and event administration. Designed separate interfaces and workflows based on the needs of audiences and event organizers.",
+    result:
+      "Designed a centralized event platform that streamlines event operations, simplifies ticket transactions and venue entry, and provides organizers with a more structured way to manage fighters, matches, and event activities.",
+    role: "UI/UX Designer",
+    tech: ["Figma", "Brand Identity", "Web Design", "Prototyping"],
+    links: [
+      {
+        label: "Common Ground Fight",
+        href: "https://commongroundproject.id/",
+      },
+    ],
+    theme: "bg-[#242522]",
+    accent: "bg-[#d8ff62]",
+    videos: [
+      "/projects/cgf-1-video.webm",
+      "/projects/cgf-2-video.webm",
+      "/projects/cgf-3-video.webm",
+    ],
+    images: ["/projects/cgf-4.webp"],
+  },
+  {
+    slug: "fundsmallcapital",
+    number: "02",
     name: "Fund Small Capital",
     category: "E-learning Web based App",
     year: "2026",
@@ -22,45 +55,13 @@ export const projects: Project[] = [
     tech: ["Figma", "E-learning", "Web Based App", "Dashboard UI"],
     theme: "bg-[#d7d9d5]",
     accent: "bg-[#252822]",
-        videos: [
+    videos: [
       "/projects/fsc-1-video.webm",
       "/projects/fsc-2-video.webm",
     ],
     images: [
       "/projects/fsc-3.webp",
       "/projects/fsc-4.webp",
-    ],
-  },
-  {
-    slug: "common-ground-fight",
-    number: "02",
-    name: "Common Ground Fight",
-    category: "Combat Sports Platform",
-    year: "2026",
-    description:
-      "An event management platform for combat sports, covering the workflows behind event operations, ticketing, and administration.",
-    about:
-      "Common Ground Fight is a combat sports event brand focused on organizing fight events that bring together fighters, enthusiasts, and audiences. Through its events, Common Ground Fight provides a platform for fighters to showcase their skills, compete, and engage with the growing combat sports community.",
-    challenge:
-      "How can we create a centralized platform that simplifies combat sports event management while providing a seamless experience for fighters, audiences, and organizers across different devices?",
-    solution:
-      "Organized event-related features into dedicated sections for fighter registration, match scheduling, ticket purchasing, QR-code check-in, and event administration. Designed separate interfaces and workflows based on the needs of audiences and event organizers.",
-    result:
-      "Designed a centralized event platform that streamlines event operations, simplifies ticket transactions and venue entry, and provides organizers with a more structured way to manage fighters, matches, and event activities.",
-    role: "UI/UX Designer",
-    tech: ["Figma", "Brand Identity", "Web Design", "Prototyping"],
-    links: [
-      { label: "Common Ground Fight", href: "https://commongroundproject.id/" },
-    ],
-    theme: "bg-[#242522]",
-    accent: "bg-[#d8ff62]",
-    videos: [
-      "/projects/cgf-1-video.webm",
-      "/projects/cgf-2-video.webm",
-      "/projects/cgf-3-video.webm",
-    ],
-        images: [
-      "/projects/cgf-4.webp",
     ],
   },
   {
@@ -82,7 +83,10 @@ export const projects: Project[] = [
     role: "UI/UX Designer",
     tech: ["Figma", "UX Research", "Web Design", "Booking Flow"],
     links: [
-      { label: "Levi Camp Demo", href: "https://levicamp.tazkiyaworks.fun/" },
+      {
+        label: "Levi Camp Demo",
+        href: "https://levicamp.tazkiyaworks.fun/",
+      },
     ],
     theme: "bg-[#d9e0df]",
     accent: "bg-[#536d69]",
@@ -91,9 +95,7 @@ export const projects: Project[] = [
       "/projects/levi-2-video.webm",
       "/projects/levi-3-video.webm",
     ],
-            images: [
-      "/projects/levi-4.webp",
-    ],
+    images: ["/projects/levi-4.webp"],
   },
 ];
 

@@ -36,8 +36,8 @@ export const about: About = {
   paperImage: "/projects/avatar.png",
 
   collaborations: [
+        { name: "Kala Loop", slug: "collab-two", href: "https://github.com/Juaruy", hoverColor: "var(--foreground)"},
     { name: "Heulaulabs", slug: "collab-one", href: "https://www.heulaulab.xyz/", hoverColor: "#ef5ba1" },
-    { name: "Kala Loop", slug: "collab-two", href: "https://github.com/Juaruy", hoverColor: "var(--foreground)"},
     { name: "Amaliah Astra", slug: "collab-three", href: "https://www.instagram.com/yayasanastra_yaa?utm_source=ig_web_button_share_sheet&cplk=ZDNlZDc0MzIxNw==", hoverColor: "#30a3e2" },
   ],
 };

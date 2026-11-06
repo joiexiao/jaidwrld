@@ -322,6 +322,32 @@ async function completeExitTransition(
   // Mencegah callback navigasi lama setelah transisi digantikan.
   if (transitionId !== transitionVersion) return;
 
+  // Jika masih ada View Transition live (misal: transisi sebelumnya belum selesai),
+  // tunggu dulu agar transisi baru tidak nge-skip morph collapse yang sedang berjalan.
+  const waitForLiveViewTransition = () => {
+    const anims = document.getAnimations?.();
+    if (!anims) return Promise.resolve();
+    const vts = Array.from(anims).filter((a) => {
+      const effect = a.effect;
+      if (!(effect instanceof KeyframeEffect)) return false;
+      const pseudo = effect.pseudoElement;
+      return typeof pseudo === "string" && pseudo.startsWith("::view-transition");
+    });
+    if (!vts.length) return Promise.resolve();
+
+    const settled = Promise.all(vts.map((vt) => vt.finished.catch(() => {})));
+    const timeout = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 1500);
+    });
+    return Promise.race([settled, timeout]);
+  };
+
+  if (transitionId !== transitionVersion) return;
+
+  await waitForLiveViewTransition();
+
+  if (transitionId !== transitionVersion) return;
+
   // Flush setState normal-priority dari emitPhase sebelum navigasi,
   // agar commit navigasi murni transition lane (type di-claim oleh React).
   flushSync(() => {});
