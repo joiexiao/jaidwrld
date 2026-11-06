@@ -635,3 +635,46 @@ html:has([data-portfolio])::-webkit-scrollbar {
     animation-delay: 0s !important;
   }
 }
+
+/* ============================================================
+   HERO <-> ABOUT IDENTITY
+   Hanya snapshot baru yang terlihat.
+   Snapshot lama disembunyikan agar tidak terjadi double identity.
+   ============================================================ */
+
+/* Matikan perpindahan posisi dan ukuran snapshot. */
+::view-transition-group(hero-about-status),
+::view-transition-group(hero-about-name),
+::view-transition-group(hero-about-role) {
+  animation: none !important;
+}
+
+/* Snapshot lama: sembunyikan sepenuhnya. */
+::view-transition-old(hero-about-status),
+::view-transition-old(hero-about-name),
+::view-transition-old(hero-about-role) {
+  animation: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  box-shadow: none !important;
+  mix-blend-mode: normal !important;
+}
+
+/* Snapshot baru: tampilkan tanpa crossfade. */
+::view-transition-new(hero-about-status),
+::view-transition-new(hero-about-name),
+::view-transition-new(hero-about-role) {
+  animation: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  box-shadow: none !important;
+  mix-blend-mode: normal !important;
+}
+
+/* Hindari additive blending antara kedua snapshot. */
+::view-transition-image-pair(hero-about-status),
+::view-transition-image-pair(hero-about-name),
+::view-transition-image-pair(hero-about-role) {
+  isolation: isolate;
+  mix-blend-mode: normal;
+}

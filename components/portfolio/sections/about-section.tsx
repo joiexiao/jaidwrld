@@ -468,10 +468,10 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
           <section className="relative z-30 flex w-full flex-col items-center md:z-10 md:items-start">
             {/* First screen — mobile mengikuti layout Home/Hero */}
             <div className="flex min-h-[100svh] w-full items-center md:flex-col md:items-start md:justify-center">
-              <div className="grid w-full grid-cols-1 items-center gap-2 pt-8 pb-4 md:block md:py-0">
+              <div className="grid w-full grid-cols-1 items-center gap-6 pt-8 pb-4 md:block md:py-0">
                 {/* Identity + menu */}
                 <div className="w-full text-center md:text-left">
-                  <IdentityHeading />
+                  <IdentityHeading transitionScope="about" />
 
                   {/* Mobile fixed positioning, desktop normal positioning */}
                   <div
@@ -516,7 +516,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                 <div className="mt-4 flex w-full flex-col items-center justify-center md:hidden">
                   <div
                     className={[
-                      "w-full",
+                      "flex h-[328px] w-full flex-col items-center",
                       showFlipcardEnter ? "flipcard-enter" : "opacity-0",
                       leaving ? "flipcard-exit" : "",
                     ].join(" ")}
@@ -561,7 +561,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                       hoverScale={1.02}
                     />
 
-                    <p className="text-muted mt-4 text-center text-xs md:hidden">
+                    <p className="text-muted mt-4 text-center text-xs leading-4 md:hidden">
                       Tap the card
                     </p>
                   </div>

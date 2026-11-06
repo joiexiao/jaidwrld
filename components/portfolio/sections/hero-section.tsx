@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { flushSync } from "react-dom";
+
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 
@@ -45,6 +47,12 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
   const [returnIntent, setReturnIntent] = useState<NavIntent | null>(
     initialIntent,
+  );
+
+  // Namespace identity untuk Home <-> About.
+  // Saat kembali dari About, Hero langsung memakai namespace hero-about-*.
+  const [aboutIdentityActive, setAboutIdentityActive] = useState(
+    () => initialIntent === "home-cold",
   );
 
   // Nilai ini tidak di-reset setelah entry selesai.
@@ -101,6 +109,11 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
     // WAAPI About dibatalkan SEBELUM Next mengambil snapshot transisi.
     beginProjectOpenTransition();
+
+    // Kembalikan namespace ke Hero <-> Project sebelum navigasi.
+    flushSync(() => {
+      setAboutIdentityActive(false);
+    });
 
     setReturnIntent(null);
     setClosing(true);
@@ -163,6 +176,12 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
     aboutNavigatingRef.current = true;
 
+    // Aktifkan namespace Hero <-> About sebelum navigasi.
+    // Ini juga berlaku ketika prefers-reduced-motion aktif.
+    flushSync(() => {
+      setAboutIdentityActive(true);
+    });
+
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -223,13 +242,14 @@ export default function HeroSection({ projects }: HeroSectionProps) {
             <ThemeCta />
           </div>
 
-          <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-2 py-8 md:grid-cols-[1fr_0.95fr] md:gap-10 md:py-24 lg:gap-20">
+          <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-6 py-8 md:grid-cols-[1fr_0.95fr] md:gap-10 md:py-24 lg:gap-20">
             <section className="relative z-10 flex w-full flex-col items-center md:items-start">
               <HeroIdentity
                 onOpenAbout={handleOpenAbout}
                 projectExiting={closing}
                 projectEntryKey={projectEntryKey}
                 returnIntent={returnIntent}
+                transitionScope={aboutIdentityActive ? "about" : "project"}
               />
             </section>
 

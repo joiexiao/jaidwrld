@@ -54,12 +54,10 @@ const COVER_TRANSITION_SHARE = {
 } as const;
 
 const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
-  function ProjectGallery({
-    project,
-    view,
-    morphOpen = false,
-    onToggleView,
-  }, ref) {
+  function ProjectGallery(
+    { project, view, morphOpen = false, onToggleView },
+    ref,
+  ) {
     const galleryRef = useRef<HTMLUListElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const detailRef = useRef<HTMLDivElement>(null);
@@ -590,12 +588,12 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
     return (
       <div
         ref={contentRef}
-        className="flex w-full flex-col gap-3 pb-24 md:pt-8 md:pb-8"
+        className="flex w-full flex-col gap-6 pb-24 md:pt-8 md:pb-8"
       >
         {view === "gallery" ? (
           <ul
             ref={galleryRef}
-            className="bg-surface flex w-full flex-col gap-3 md:pl-6"
+            className="bg-surface flex w-full flex-col gap-6 md:pl-6"
           >
             {/* First card: shared element carousel ⇄ gallery. */}
             {galleryMedia.length > 0 && (
@@ -621,7 +619,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
               )}
           </ul>
         ) : (
-          <div ref={detailRef} className="flex w-full flex-col gap-3">
+          <div ref={detailRef} className="flex w-full flex-col gap-6 md:pl-6">
             {detailSections.map(({ title, body }) => (
               <article
                 key={title}
@@ -631,7 +629,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
                 aria-label={`Kembali ke gallery ${project.name}`}
                 onClick={onToggleView}
                 onKeyDown={handleCardKeyDown}
-                className="bg-solid text-foreground relative flex aspect-square w-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-[var(--card-radius-expanded)] p-6 shadow-sm sm:p-8 md:p-9 lg:p-10"
+                className="bg-solid text-foreground relative flex aspect-square w-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-[var(--card-radius-expanded)] p-8 shadow-sm sm:p-8 md:p-9 lg:p-10"
               >
                 <h3
                   data-detail-text

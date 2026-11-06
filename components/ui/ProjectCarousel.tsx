@@ -252,9 +252,8 @@ export default function ProjectCarousel({
 
   return (
     <div
-      className={`relative w-full overflow-visible ${className}`}
+      className={`relative h-[328px] w-full overflow-visible md:h-[clamp(320px,50vh,700px)] ${className}`}
       style={{
-        height: "clamp(320px, 50vh, 700px)",
         perspective: "1200px",
         overflow: "visible",
         isolation: "isolate",
@@ -295,7 +294,8 @@ export default function ProjectCarousel({
                 : projectCount - Math.abs(distance),
               opacity,
               visibility: isVisible ? "visible" : "hidden",
-              pointerEvents: isActive && !closing && !morphClose ? "auto" : "none",
+              pointerEvents:
+                isActive && !closing && !morphClose ? "auto" : "none",
               transform: `
                 translate3d(0, calc(-50% + ${offsetY}px), 0)
                 scale(${scale})

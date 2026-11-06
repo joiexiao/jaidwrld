@@ -37,6 +37,7 @@ type HeroIdentityProps = {
   projectExiting?: boolean;
   projectEntryKey?: number;
   returnIntent?: NavIntent | null;
+  transitionScope?: "project" | "about";
 };
 
 // ---------------------------------------------------------------------------
@@ -144,6 +145,7 @@ export default function HeroIdentity({
   projectExiting = false,
   projectEntryKey = 0,
   returnIntent = null,
+  transitionScope = "project",
 }: HeroIdentityProps) {
   const { phase, active, advance } = useIntro();
 
@@ -287,16 +289,10 @@ export default function HeroIdentity({
       key={projectEntryKey}
       className="relative flex w-full flex-col items-center text-center md:items-start md:text-left"
     >
-      <Link
-        href="#top"
-        className="text-muted mb-10 hidden text-[10px] font-medium tracking-[0.28em] uppercase"
-      >
-        JAIDWRLD
-      </Link>
-
       <IdentityHeading
         projectEntry={isProjectEntry}
         projectExiting={projectExiting}
+        transitionScope={transitionScope}
       />
 
       {/* Actions positioning */}
@@ -322,7 +318,9 @@ export default function HeroIdentity({
               animate={isProjectEntry ? "visible" : undefined}
               variants={isProjectEntry ? projectActionsItemVariants : undefined}
               layoutId="hero-home-actions"
-              transition={isProjectEntry ? { duration: 0, delay: 0 } : undefined}
+              transition={
+                isProjectEntry ? { duration: 0, delay: 0 } : undefined
+              }
             >
               {/* Controller tombol asli untuk intro dan About. */}
               <motion.div

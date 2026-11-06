@@ -10,6 +10,7 @@ import { isPhaseAtLeast, useIntro } from "@/components/portfolio/intro";
 type IdentityHeadingProps = {
   projectEntry?: boolean;
   projectExiting?: boolean;
+  transitionScope?: "project" | "about";
 };
 
 // Parent untuk tiga item: Status, Name, Role.
@@ -90,6 +91,7 @@ const statusVariants: Variants = {
 export default function IdentityHeading({
   projectEntry = false,
   projectExiting = false,
+  transitionScope = "project",
 }: IdentityHeadingProps) {
   const { phase, active, advance } = useIntro();
 
@@ -105,10 +107,15 @@ export default function IdentityHeading({
 
   const showStatus = isPhaseAtLeast(phase, "chrome");
 
+  // Namespace Hero <-> Project tetap sama seperti sebelumnya.
+  // Namespace Hero <-> About menggunakan nama terpisah.
+  const transitionPrefix =
+    transitionScope === "about" ? "hero-about" : "hero-home";
+
   return (
     <motion.div
       className="w-full text-center md:text-left"
-      layout="position"
+      layout={transitionScope === "about" ? false : "position"}
       transition={
         projectEntry
           ? { duration: 0, delayChildren: 0, staggerChildren: 0 }
@@ -133,7 +140,7 @@ export default function IdentityHeading({
       {/* Status */}
       <motion.div
         style={{
-          viewTransitionName: "hero-home-status",
+          viewTransitionName: `${transitionPrefix}-status`,
         }}
         className="text-muted mb-4 flex items-center justify-center gap-2 text-[10px] leading-none tracking-[0.18em] uppercase md:justify-start"
         initial={projectEntry ? undefined : active ? "hidden" : false}
@@ -204,7 +211,7 @@ export default function IdentityHeading({
       {/* Name */}
       <motion.h1
         style={{
-          viewTransitionName: "hero-home-name",
+          viewTransitionName: `${transitionPrefix}-name`,
         }}
         variants={projectEntry ? projectItemVariants : undefined}
         transition={projectEntry ? { duration: 0 } : undefined}
@@ -216,7 +223,7 @@ export default function IdentityHeading({
       {/* Role */}
       <motion.div
         style={{
-          viewTransitionName: "hero-home-role",
+          viewTransitionName: `${transitionPrefix}-role`,
         }}
         variants={projectEntry ? projectItemVariants : undefined}
         transition={projectEntry ? { duration: 0 } : undefined}
