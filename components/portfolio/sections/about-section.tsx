@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { motion, type Variants } from "framer-motion";
+import { gsap } from "gsap";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
@@ -9,9 +11,9 @@ import MenuButton from "@/components/ui/menu-button";
 import { contactOptions } from "@/content/contact";
 import ThemeCta from "@/components/ui/theme-cta";
 import IdentityHeading from "@/components/portfolio/identity-heading";
-import Lanyard from "@/components/animation/lanyard";
 import FlipCard from "@/components/animation/Flipcard";
 import { useTheme } from "@/hooks/use-theme";
+import { useCompositionMode } from "@/hooks/use-composition-mode";
 
 import { useProjectSelection } from "@/components/portfolio/project-selection";
 
@@ -28,10 +30,19 @@ import {
   type AnimationPhase,
 } from "@/components/portfolio/nav-intent";
 
-import PortfolioCard from "@/components/ui/PortfolioCard";
+import {
+  ProjectCard,
+  GHOST_CARD_SHOW_META,
+} from "@/components/portfolio/carousel";
 
 import type { Project } from "@/types/project";
 import type { About } from "@/content/about";
+
+// Lanyard (Three.js) is desktop-composition only and must never run during
+// SSR or on tablet portrait. Loading it lazily keeps the mobile bundle light.
+const Lanyard = dynamic(() => import("@/components/animation/lanyard"), {
+  ssr: false,
+});
 
 type AboutSectionProps = {
   projects: Project[];
@@ -83,7 +94,11 @@ function EnterCard({
           if (definition === "enter") onReady();
         }}
       >
-        <PortfolioCard project={project} />
+        <ProjectCard
+          project={project}
+          showMeta={GHOST_CARD_SHOW_META}
+          cardWidth="min(270px, 82vw)"
+        />
       </motion.div>
     </div>
   );
@@ -129,11 +144,8 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
   const [isTransitioning, setIsTransitioning] = useState(true);
 
   // Ghost hanya dirender di satu container (desktop/mobile).
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window === "undefined"
-      ? true
-      : window.matchMedia("(min-width: 768px)").matches,
-  );
+  // Tablet portrait keeps the mobile composition, so Lanyard stays unmounted.
+  const isDesktop = useCompositionMode();
 
   // FlipCard mobile entrance animation state.
   const [showFlipcardEnter, setShowFlipcardEnter] = useState(false);
@@ -184,17 +196,6 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
   useEffect(() => {
     router.prefetch("/");
   }, [router]);
-
-  // Ikuti breakpoint layout md = 768px.
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 768px)");
-    const update = () => setIsDesktop(media.matches);
-
-    update();
-    media.addEventListener("change", update);
-
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   // FlipCard mobile entrance: trigger on mount for mobile only.
   useEffect(() => {
@@ -404,35 +405,27 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
       scrollCleanupRef.current = null;
     };
 
-    const onScrollEnd = () => {
+    // Gunakan GSAP tween (bukan native smooth + scrollend) agar auto-scroll
+    // bekerja konsisten di tablet portrait / mobile, sama seperti project detail.
+    scrollFallbackRef.current = setTimeout(() => {
       clearScrollWait();
       navigateBack();
-    };
+    }, 1000);
 
-    if ("onscrollend" in scrollContainer) {
-      scrollContainer.addEventListener("scrollend", onScrollEnd, {
-        once: true,
-      });
-
-      scrollCleanupRef.current = () => {
-        scrollContainer.removeEventListener("scrollend", onScrollEnd);
-      };
-
-      // Fallback kalau scrollend tidak fire.
-      scrollFallbackRef.current = setTimeout(() => {
+    scrollContainer.style.scrollBehavior = "auto";
+    gsap.to(scrollContainer, {
+      scrollTop: 0,
+      duration: 0.5,
+      ease: "power2.inOut",
+      overwrite: "auto",
+      onComplete: () => {
         clearScrollWait();
         navigateBack();
-      }, 1000);
-    } else {
-      scrollFallbackRef.current = setTimeout(() => {
+      },
+      onInterrupt: () => {
         clearScrollWait();
         navigateBack();
-      }, 700);
-    }
-
-    scrollContainer.scrollTo({
-      top: 0,
-      behavior: "smooth",
+      },
     });
   }, [navigateBack]);
 
@@ -454,7 +447,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
           "overscroll-y-contain",
           "touch-pan-y",
           "scrollbar-none",
-          "px-6 sm:px-10 lg:px-48",
+          "px-[var(--page-gutter)]",
           isTransitioning ? "overflow-y-hidden" : "",
         ].join(" ")}
         style={{
@@ -463,19 +456,19 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
         }}
       >
         {/* Main content */}
-        <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-8 sm:gap-10 md:grid-cols-[1fr_0.95fr] md:gap-10 lg:gap-20">
+        <div className="compose:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] relative mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-[var(--grid-gap)]">
           {/* Left: first screen + About text */}
-          <section className="relative z-30 flex w-full flex-col items-center md:z-10 md:items-start">
+          <section className="compose:z-10 compose:items-start relative z-30 flex w-full flex-col items-center">
             {/* First screen — mobile mengikuti layout Home/Hero */}
-            <div className="flex min-h-[100svh] w-full items-center md:flex-col md:items-start md:justify-center">
-              <div className="grid w-full grid-cols-1 items-center gap-6 pt-8 pb-4 md:block md:py-0">
+            <div className="compose:flex-col compose:items-start compose:justify-center flex min-h-[100svh] w-full items-center">
+              <div className="compose:block compose:py-0 grid w-full grid-cols-1 items-center gap-[var(--stack-gap)] pt-8 pb-4">
                 {/* Identity + menu */}
-                <div className="w-full text-center md:text-left">
+                <div className="compose:text-left w-full text-center">
                   <IdentityHeading transitionScope="about" />
 
                   {/* Mobile fixed positioning, desktop normal positioning */}
                   <div
-                    className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 md:relative md:bottom-auto md:left-auto md:z-auto md:translate-x-0"
+                    className="compose:relative compose:bottom-auto compose:left-auto compose:z-auto compose:translate-x-0 fixed bottom-6 left-1/2 z-50 -translate-x-1/2"
                     style={{
                       paddingBottom: "env(safe-area-inset-bottom, 0px)",
                     }}
@@ -494,7 +487,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                     >
                       <div
                         ref={menuRef}
-                        className="mt-0 flex items-center justify-center gap-2 md:mt-12 md:justify-start"
+                        className="compose:mt-12 compose:justify-start mt-0 flex items-center justify-center gap-2"
                       >
                         <MenuButton
                           defaultOpen
@@ -512,11 +505,12 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                   </div>
                 </div>
 
-                {/* Mobile: FlipCard interaktif */}
-                <div className="mt-4 flex w-full flex-col items-center justify-center md:hidden">
+                {/* Mobile: FlipCard interaktif (tablet portrait keeps this) */}
+                <div className="compose:hidden mt-4 flex w-full flex-col items-center justify-center">
                   <div
+                    key={showFlipcardEnter ? "flipcard-enter" : "flipcard-idle"}
                     className={[
-                      "flex h-[328px] w-full flex-col items-center",
+                      "flex h-[var(--flipcard-shell-height)] w-full flex-col items-center",
                       showFlipcardEnter ? "flipcard-enter" : "opacity-0",
                       leaving ? "flipcard-exit" : "",
                     ].join(" ")}
@@ -549,8 +543,8 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                         </div>
                       }
                       axis="x"
-                      width={436}
-                      height={296}
+                      width="var(--flipcard-width)"
+                      height="var(--flipcard-height)"
                       radius={22}
                       background={
                         resolvedTheme === "dark" ? "#1f1f1f" : "#e9e9e7"
@@ -561,7 +555,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                       hoverScale={1.02}
                     />
 
-                    <p className="text-muted mt-4 text-center text-xs leading-4 md:hidden">
+                    <p className="text-muted compose:hidden mt-4 text-center text-[length:var(--text-fluid-xs)] leading-4">
                       Tap the card
                     </p>
                   </div>
@@ -574,17 +568,19 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
               initial={{ opacity: 0, y: 40 }}
               animate={leaving ? { opacity: 0, y: -40 } : { opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-              className="pb:12 -mt-[42px] w-full md:-mt-[54px] md:w-[125%] md:pb-24 lg:w-[120%]"
+              className="pb:12 compose:-mt-[54px] compose:w-[120%] compose:pb-24 -mt-[24px] w-full"
             >
               <div
-                className="font-regular text-xl sm:text-2xl md:text-3xl lg:text-3xl [&_em]:italic [&_strong]:font-semibold"
+                className="font-regular text-[length:var(--text-fluid-about)] [&_em]:italic [&_strong]:font-semibold"
                 dangerouslySetInnerHTML={{
                   __html: about.intro,
                 }}
               />
               <div className="mt-10">
-                <p className="font-regular text-sm">Worked with:</p>
-                <ul className="font-regular text-muted mt-3 flex flex-col gap-1 text-xl sm:text-2xl md:text-2xl lg:text-3xl">
+                <p className="font-regular text-[length:var(--text-fluid-sm)]">
+                  Worked with:
+                </p>
+                <ul className="font-regular text-muted mt-3 flex flex-col gap-1 text-[length:var(--text-fluid-about)]">
                   {about.collaborations.map((collab) => (
                     <li key={collab.slug}>
                       {collab.href ? (
@@ -624,14 +620,14 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
               </div>
 
               <div
-                className="font-regular mt-10 text-xl sm:text-2xl md:text-2xl lg:text-3xl [&_em]:italic [&_strong]:font-semibold"
+                className="font-regular mt-10 text-[length:var(--text-fluid-about)] [&_em]:italic [&_strong]:font-semibold"
                 dangerouslySetInnerHTML={{
                   __html: about.closing,
                 }}
               />
 
               <div
-                className="mt-16 text-xs [&_em]:italic [&_strong]:font-semibold"
+                className="mt-16 text-[length:var(--text-fluid-xs)] [&_em]:italic [&_strong]:font-semibold"
                 dangerouslySetInnerHTML={{
                   __html: about.footer,
                 }}
@@ -641,18 +637,18 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
             {/* Fade mobile — lebih pendek, tetap menempel di bawah viewport */}
             <div
               aria-hidden="true"
-              className="from-surface via-surface/80 pointer-events-none fixed inset-x-0 bottom-0 z-40 h-20 bg-gradient-to-t to-transparent md:hidden"
+              className="from-surface via-surface/80 compose:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 h-20 bg-gradient-to-t to-transparent"
             />
 
             {/* Fade desktop — fixed di bawah viewport, panel kiri */}
             <div
               aria-hidden="true"
-              className="from-surface pointer-events-none fixed inset-x-0 bottom-0 z-20 hidden h-24 bg-gradient-to-t to-transparent md:block"
+              className="from-surface compose:block pointer-events-none fixed inset-x-0 bottom-0 z-20 hidden h-24 bg-gradient-to-t to-transparent"
             />
           </section>
 
-          {/* Right: Lanyard sticky */}
-          <section className="relative hidden w-full md:block">
+          {/* Right: Lanyard sticky — desktop composition only */}
+          <section className="compose:block relative hidden w-full">
             <div className="sticky top-0 flex h-[100svh] items-center justify-center">
               <motion.div
                 initial={false}
@@ -663,12 +659,14 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                 }}
                 className="fixed inset-0 z-[5]"
               >
-                <Lanyard
-                  theme={resolvedTheme}
-                  strapLength={0.5}
-                  interactive
-                  size={0.6}
-                />
+                {isDesktop && (
+                  <Lanyard
+                    theme={resolvedTheme}
+                    strapLength={0.5}
+                    interactive
+                    size={0.6}
+                  />
+                )}
               </motion.div>
 
               {/* Disabled EnterCard to prevent ghost card double animation */}
@@ -684,7 +682,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
         </div>
 
         {/* Mobile: kertas di bawah konten */}
-        <div className="mx-auto w-full max-w-[1440px] px-4 pb-24 md:hidden">
+        <div className="compose:hidden mx-auto w-full max-w-[1440px] px-4 pb-24">
           <div className="relative mx-auto w-full max-w-[270px]">
             {leaving && ghostProject && !isDesktop && (
               <EnterCard

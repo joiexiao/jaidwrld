@@ -221,6 +221,10 @@ export default function MenuButton({
       aria-label={showTriggerText ? undefined : triggerLabel}
       aria-expanded={isOpen}
       aria-controls={options.length > 0 ? menuId : undefined}
+      idleLabel={showTriggerText ? undefined : triggerLabel}
+      hideIdleLabel={isOpen}
+      showHoverLabel={!isOpen && !showTriggerText}
+      hoverLabel={triggerLabel}
       onClick={onMainClick ?? (() => updateOpen(!isOpen))}
       style={triggerStyle}
     >

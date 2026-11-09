@@ -15,6 +15,7 @@ import {
 import type { ButtonIcon, IconComponent } from "@/types/icon";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMagnetic } from "@/hooks/use-magnetic";
+import { dismissIdleHint, isIdleHintDismissed } from "@/components/ui/idle-hints";
 
 // Durasi label "copied" tampil sebelum balik ke hoverLabel.
 const COPIED_LABEL_MS = 1500;
@@ -54,6 +55,12 @@ type PortfolioButtonProps = Omit<
   /** Teks label yang muncul di bawah tombol. */
   hoverLabel?: string;
 
+  /** Label yang tampil saat tombol idle; hilang saat hover/pressed. */
+  idleLabel?: string;
+
+  /** Paksa sembunyikan idleLabel (mis. menu sedang terbuka). */
+  hideIdleLabel?: boolean;
+
   /** Label pengganti (dengan kotak) setelah tombol diklik, mis. "copied to clipboard". */
   copiedLabel?: string;
 
@@ -84,6 +91,8 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
       activeScale = 0.97,
       showHoverLabel = false,
       hoverLabel = "",
+      idleLabel = "",
+      hideIdleLabel = false,
       copiedLabel = "",
       onClick,
       onPointerEnter,
@@ -101,7 +110,20 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
     const [isHovered, setIsHovered] = useState(false);
     const [isPressed, setIsPressed] = useState(false);
     const [isCopied, setIsCopied] = useState(false);
+
+    // idleLabel bersifat sekali pakai per sesi: hilang setelah interaksi
+    // pertama (hover/tekan/klik) dan tidak balik sampai full page refresh.
+    const idleLabelKey = idleLabel.trim();
+    const [hasInteracted, setHasInteracted] = useState(() =>
+      idleLabelKey ? isIdleHintDismissed(idleLabelKey) : false,
+    );
     const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const dismissIdleLabel = useCallback(() => {
+      setHasInteracted(true);
+
+      if (idleLabelKey) dismissIdleHint(idleLabelKey);
+    }, [idleLabelKey]);
 
     const { ref: magnetRef, handlers: magnetHandlers } =
       useMagnetic<HTMLButtonElement>({
@@ -128,6 +150,15 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
       (isCopied ? Boolean(copiedLabel) : Boolean(hoverLabel)) &&
       isHovered &&
       !isDisabled;
+
+    const shouldShowIdleLabel =
+      Boolean(idleLabel) &&
+      !isDisabled &&
+      !isHovered &&
+      !isPressed &&
+      !isCopied &&
+      !hideIdleLabel &&
+      !hasInteracted;
 
     const setButtonRef = useCallback(
       (node: HTMLButtonElement | null) => {
@@ -158,6 +189,8 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
     const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
       onClick?.(event);
 
+      dismissIdleLabel();
+
       if (!copiedLabel) return;
 
       setIsCopied(true);
@@ -174,6 +207,7 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
 
       if (isDisabled || event.pointerType === "touch") return;
 
+      dismissIdleLabel();
       setIsHovered(true);
       magnetHandlers.onPointerEnter(event);
     };
@@ -195,6 +229,7 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
 
       if (isDisabled || event.button !== 0) return;
 
+      dismissIdleLabel();
       setIsPressed(true);
       magnetHandlers.onPointerDown(event);
     };
@@ -363,21 +398,54 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
           {shouldShowHoverLabel && (
             <motion.span
               key="hover-label"
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{
-                duration: 0.2,
-                ease: [0.22, 1, 0.36, 1],
+              initial={{ opacity: 0, y: 6 }}
+              animate={{
+                opacity: 1,
+                y: 0,
+                transition: {
+                  duration: 0.22,
+                  ease: [0.22, 1, 0.36, 1],
+                  delay: 0.08,
+                },
+              }}
+              exit={{
+                opacity: 0,
+                y: -3,
+                transition: {
+                  duration: 0.16,
+                  ease: [0.22, 1, 0.36, 1],
+                },
               }}
               aria-hidden="true"
-              className={`font-regular pointer-events-none absolute top-full left-1/2 z-50 mt-2 -translate-x-1/2 text-xs whitespace-nowrap ${
+              className={`font-regular pointer-events-none absolute top-full left-1/2 z-50 mt-1.5 -translate-x-1/2 text-xs whitespace-nowrap ${
                 isCopied
                   ? "bg-foreground text-background border-border rounded-md border px-2 py-1 shadow-sm"
                   : "text-foreground/60"
               }`}
             >
               {isCopied ? copiedLabel : hoverLabel}
+            </motion.span>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence initial={false}>
+          {shouldShowIdleLabel && (
+            <motion.span
+              key="idle-label"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                y: 6,
+                transition: {
+                  duration: 0.16,
+                  ease: [0.22, 1, 0.36, 1],
+                },
+              }}
+              aria-hidden="true"
+              className="font-regular text-foreground/60 pointer-events-none absolute top-full left-1/2 z-50 mt-1.5 -translate-x-1/2 text-xs whitespace-nowrap"
+            >
+              {idleLabel}
             </motion.span>
           )}
         </AnimatePresence>

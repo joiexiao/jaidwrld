@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type CSSProperties,
   type PointerEvent,
 } from "react";
 import { ViewTransition } from "react";
@@ -14,6 +15,8 @@ import { motion } from "framer-motion";
 import type { Project } from "@/types/project";
 import { useMagnetic } from "@/hooks/use-magnetic";
 import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
+import { COVER_TRANSITION_SHARE } from "@/components/portfolio/carousel/shared/transition";
+import { isLowEndDevice } from "@/lib/device-capability";
 
 type PortfolioCardProps = {
   project: Project;
@@ -32,6 +35,10 @@ type PortfolioCardProps = {
   onCollapseComplete?: () => void;
   onPrefetch?: () => void;
   previewFan?: boolean;
+  showMeta?: boolean;
+  showBackCards?: boolean;
+  /** Override the fluid card width (CSS length). Defaults to the global token. */
+  cardWidth?: string;
 };
 
 /** Konfigurasi kipas per-depth (index 0 = layer paling dekat front card). */
@@ -52,19 +59,16 @@ const FAN_LAYERS = [
   { rotate: 15, scale: 0.85, hoverRotate: 54, hoverScale: 0.82 },
 ];
 
-/** Ukuran kartu responsif: base 288x296, sm 312x320, lg 352x362. */
-export const CARD_SIZE =
-  "h-[296px] w-[288px] sm:h-[320px] sm:w-[312px] lg:h-[362px] lg:w-[352px]";
+/** Fluid card sizing: square-ish aspect driven by the carousel height. */
+export const CARD_SIZE = "aspect-[36/37] w-[var(--project-card-width)]";
 
-/** `sizes` untuk next/image — sinkron dengan CARD_SIZE di atas. */
+export const FEATURE_MEDIA_ASPECT = "aspect-square";
+
+export const GHOST_CARD_SHOW_META = true;
+
+/** `sizes` untuk next/image — sinkron dengan lebar card fluid. */
 const IMAGE_SIZES =
-  "(min-width: 1024px) 352px, (min-width: 640px) 312px, 288px";
-
-const COVER_TRANSITION_SHARE = {
-  "project-open": "morph-open",
-  "project-close": "morph-close",
-  default: "none",
-} as const;
+  "(min-width: 1280px) 416px, (min-width: 768px) 384px, 320px";
 
 const FAN_CLOSE_DURATION = 0.22;
 const FAN_HOVER_DURATION = 0.8;
@@ -84,6 +88,8 @@ export default function PortfolioCard({
   onCollapseComplete,
   onPrefetch,
   previewFan = false,
+  showBackCards = true,
+  cardWidth,
 }: PortfolioCardProps) {
   const images = project.images ?? [];
   const videos = project.videos ?? [];
@@ -94,6 +100,7 @@ export default function PortfolioCard({
   ];
 
   const [cover, ...backMedia] = media;
+  const backLayers = showBackCards ? backMedia : [];
   const [hovered, setHovered] = useState(false);
   const [backLayersHidden, setBackLayersHidden] = useState(false);
 
@@ -110,7 +117,11 @@ export default function PortfolioCard({
   });
 
   const collapsed = expanded || closing;
-  const fanOpen = (hovered || previewFan) && !collapsed;
+  const fanOpen =
+    !isLowEndDevice() &&
+    showBackCards &&
+    (hovered || previewFan) &&
+    !collapsed;
 
   // Pause video saat transition start (expanded atau closing).
   // useLayoutEffect agar pause terjadi sebelum snapshot View Transition.
@@ -159,10 +170,10 @@ export default function PortfolioCard({
   // Tidak ada back layer yang perlu dianimasikan pada card dengan satu media.
   // Laporkan selesai langsung agar pemanggil lama tidak menunggu fallback.
   useEffect(() => {
-    if (closing && backMedia.length === 0) {
+    if (closing && backLayers.length === 0) {
       onCollapseComplete?.();
     }
-  }, [closing, backMedia.length, onCollapseComplete]);
+  }, [closing, backLayers.length, onCollapseComplete]);
 
   const handlePointerEnter = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "touch") setHovered(true);
@@ -179,11 +190,12 @@ export default function PortfolioCard({
     <motion.button
       type="button"
       onClick={onActivate}
+      data-project-media
       aria-label={`Buka project ${project.name}`}
       style={{
         transform: fanOpen ? "translateY(-3px) scale(1.01)" : "none",
       }}
-      className={`relative z-10 block cursor-pointer ${CARD_SIZE} origin-bottom overflow-hidden rounded-[var(--card-radius)] text-left ${project.theme} ${morphClose ? "project-card-collapse-radius" : ""}`}
+      className={`relative z-10 block cursor-pointer ${CARD_SIZE} origin-bottom overflow-hidden rounded-[var(--card-radius)] text-left ${project.theme} ${morphClose ? "project-morph-flat-radius" : ""}`}
     >
       {cover?.type === "video" ? (
         <video
@@ -209,8 +221,8 @@ export default function PortfolioCard({
 
       <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-      <div className="absolute inset-x-0 bottom-0 p-6">
-        <h2 className="text-xl font-medium tracking-[-0.04em] text-white">
+      <div className="absolute inset-x-0 bottom-0 [container-type:inline-size] p-[clamp(1rem,6cqw,1.6rem)]">
+        <h2 className="text-[length:clamp(1rem,5.5cqw,1.35rem)] font-medium tracking-[-0.04em] text-white">
           {project.name}
         </h2>
       </div>
@@ -228,12 +240,15 @@ export default function PortfolioCard({
       onPointerCancel={handlers.onPointerCancel}
       style={{
         transformOrigin: "center center",
-        willChange: "transform",
+        willChange: isLowEndDevice() ? "auto" : "transform",
+        ...(cardWidth
+          ? ({ "--project-card-width": cardWidth } as CSSProperties)
+          : {}),
       }}
       className={`relative flex w-full items-center justify-center ${className}`}
     >
       {/* Back layers: tetap terlihat selama animasi collapse berjalan. */}
-      {backMedia.map(({ src, type }, index) => {
+      {backLayers.map(({ src, type }, index) => {
         const fan = FAN_LAYERS[Math.min(index, FAN_LAYERS.length - 1)];
 
         const rotate = collapsed ? 0 : fanOpen ? fan.hoverRotate : fan.rotate;
@@ -255,7 +270,7 @@ export default function PortfolioCard({
             onAnimationComplete={() => {
               if (
                 collapsed &&
-                index === backMedia.length - 1 &&
+                index === backLayers.length - 1 &&
                 !backLayersHidden
               ) {
                 setBackLayersHidden(true);

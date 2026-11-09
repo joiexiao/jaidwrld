@@ -12,7 +12,13 @@ import Link from "next/link";
 
 import { LayoutGroup, motion, type Variants } from "framer-motion";
 
-import { MailPen, UserRoundSearch, X } from "lucide-react";
+import {
+  MailPen,
+  MessageCircle,
+  MessageCircleHeart,
+  UserRoundSearch,
+  X,
+} from "lucide-react";
 
 import PortfolioButton from "@/components/ui/PortfolioButton";
 import MenuButton from "@/components/ui/menu-button";
@@ -20,6 +26,8 @@ import MenuButton from "@/components/ui/menu-button";
 import { contactOptions } from "@/content/contact";
 
 import IdentityHeading from "@/components/portfolio/identity-heading";
+
+import { COMPOSITION_QUERY } from "@/lib/responsive";
 
 import { isPhaseAtLeast, useIntro } from "@/components/portfolio/intro";
 
@@ -172,16 +180,14 @@ export default function HeroIdentity({
   const menuWasOpenRef = useRef(false);
 
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
+    const media = window.matchMedia(COMPOSITION_QUERY);
+    const update = () => setIsMobile(!media.matches);
 
-    checkMobile();
-
-    window.addEventListener("resize", checkMobile);
+    update();
+    media.addEventListener("change", update);
 
     return () => {
-      window.removeEventListener("resize", checkMobile);
+      media.removeEventListener("change", update);
     };
   }, []);
 
@@ -287,7 +293,7 @@ export default function HeroIdentity({
   return (
     <div
       key={projectEntryKey}
-      className="relative flex w-full flex-col items-center text-center md:items-start md:text-left"
+      className="relative mx-auto flex w-full max-w-[42rem] flex-col items-center text-center compose:max-w-none compose:items-start compose:text-left"
     >
       <IdentityHeading
         projectEntry={isProjectEntry}
@@ -296,7 +302,7 @@ export default function HeroIdentity({
       />
 
       {/* Actions positioning */}
-      <div className="fixed inset-x-0 bottom-6 z-40 flex w-full justify-center md:relative md:inset-auto md:z-auto md:block">
+      <div className="fixed inset-x-0 bottom-6 z-40 flex w-full justify-center compose:relative compose:inset-auto compose:z-auto compose:block">
         <div
           className={
             projectExiting
@@ -332,7 +338,7 @@ export default function HeroIdentity({
                     ? { layout: layoutTransition }
                     : undefined
                 }
-                className="mt-0 flex items-center gap-2 md:mt-12"
+                className="mt-0 flex items-center gap-2 compose:mt-12"
                 initial={
                   isProjectEntry
                     ? false
@@ -372,6 +378,9 @@ export default function HeroIdentity({
                     text={false}
                     icon={UserRoundSearch}
                     aria-label="About"
+                    idleLabel="About"
+                    showHoverLabel
+                    hoverLabel="About"
                     onClick={handleAboutClick}
                   />
                 </motion.div>
@@ -381,7 +390,7 @@ export default function HeroIdentity({
                   variants={isProjectEntry ? undefined : actionItemVariants}
                 >
                   <MenuButton
-                    triggerIcon={MailPen}
+                    triggerIcon={MessageCircle}
                     activeIcon={X}
                     triggerLabel="Contact"
                     options={contactOptions}

@@ -114,7 +114,7 @@ export default function IdentityHeading({
 
   return (
     <motion.div
-      className="w-full text-center md:text-left"
+      className="w-full text-center compose:text-left"
       layout={transitionScope === "about" ? false : "position"}
       transition={
         projectEntry
@@ -142,7 +142,7 @@ export default function IdentityHeading({
         style={{
           viewTransitionName: `${transitionPrefix}-status`,
         }}
-        className="text-muted mb-4 flex items-center justify-center gap-2 text-[10px] leading-none tracking-[0.18em] uppercase md:justify-start"
+        className="text-muted mb-4 flex items-center justify-center gap-2 text-[length:var(--text-fluid-meta)] leading-none tracking-[0.18em] uppercase compose:justify-start"
         initial={projectEntry ? undefined : active ? "hidden" : false}
         animate={projectEntry ? undefined : showStatus ? "visible" : "hidden"}
         variants={projectEntry ? projectItemVariants : statusVariants}
@@ -215,7 +215,7 @@ export default function IdentityHeading({
         }}
         variants={projectEntry ? projectItemVariants : undefined}
         transition={projectEntry ? { duration: 0 } : undefined}
-        className="font-regular text-2xl sm:text-3xl md:w-[125%] md:text-4xl lg:w-[140%] lg:text-4xl"
+        className="font-regular text-[length:var(--text-fluid-heading-sm)] leading-[1.05] compose:w-[125%] min-[1280px]:w-[140%]"
       >
         Mujahid Azzam Darmawan
       </motion.h1>
@@ -241,7 +241,7 @@ export default function IdentityHeading({
             !projectExiting && (projectEntry || isPhaseAtLeast(phase, "role"))
           }
           onFirstComplete={handleRoleComplete}
-          className="font-regular text-muted text-xl sm:text-2xl md:text-3xl lg:text-4xl"
+          className="font-regular text-muted text-[length:var(--text-fluid-heading-lg)] leading-[1.1]"
         />
       </motion.div>
     </motion.div>

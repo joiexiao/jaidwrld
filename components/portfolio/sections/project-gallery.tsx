@@ -15,6 +15,9 @@ import { gsap } from "gsap";
 
 import type { Project } from "@/types/project";
 import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
+import { COVER_TRANSITION_SHARE } from "@/components/portfolio/carousel/shared/transition";
+import { FEATURE_MEDIA_ASPECT } from "@/components/portfolio/carousel";
+import { COMPOSITION_QUERY } from "@/lib/responsive";
 
 export type ProjectGalleryHandle = {
   scrollToFirstCard(options?: { smooth?: boolean }): Promise<void>;
@@ -46,12 +49,6 @@ const SCROLL_KEYS = new Set([
   " ",
   "Spacebar",
 ]);
-
-const COVER_TRANSITION_SHARE = {
-  "project-open": "morph-open",
-  "project-close": "morph-close",
-  default: "none",
-} as const;
 
 const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
   function ProjectGallery(
@@ -228,7 +225,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
             return;
           }
 
-          const isDesktop = window.matchMedia("(min-width: 768px)").matches;
+          const isDesktop = window.matchMedia(COMPOSITION_QUERY).matches;
 
           const scroller: HTMLElement | null = isDesktop
             ? root.closest<HTMLElement>(".project-gallery-scroll")
@@ -560,7 +557,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
         aria-label={`Beralih ke detail project ${project.name}`}
         onClick={onToggleView}
         onKeyDown={handleCardKeyDown}
-        className="relative aspect-square w-full shrink-0 cursor-pointer overflow-hidden rounded-[var(--card-radius-expanded)]"
+        className={`relative ${FEATURE_MEDIA_ASPECT} w-full shrink-0 cursor-pointer overflow-hidden rounded-[var(--card-radius-expanded)]`}
       >
         {type === "video" ? (
           <video
@@ -578,7 +575,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
             src={src}
             alt={`${project.name} — gambar ${index + 1}`}
             fill
-            sizes="(min-width: 1024px) 40vw, 90vw"
+            sizes="(min-width: 1280px) 40vw, (min-width: 1024px) 45vw, (min-width: 768px) 90vw, 100vw"
             className="object-cover"
           />
         )}
@@ -588,12 +585,12 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
     return (
       <div
         ref={contentRef}
-        className="flex w-full flex-col gap-6 pb-24 md:pt-8 md:pb-8"
+        className="compose:pt-8 compose:pb-8 [container-type:inline-size] flex w-full flex-col gap-[var(--grid-gap)] pb-24"
       >
         {view === "gallery" ? (
           <ul
             ref={galleryRef}
-            className="bg-surface flex w-full flex-col gap-6 md:pl-6"
+            className="project-gallery-grid bg-surface compose:pl-6 w-full gap-[var(--grid-gap)]"
           >
             {/* First card: shared element carousel ⇄ gallery. */}
             {galleryMedia.length > 0 && (
@@ -619,7 +616,10 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
               )}
           </ul>
         ) : (
-          <div ref={detailRef} className="flex w-full flex-col gap-6 md:pl-6">
+          <div
+            ref={detailRef}
+            className="compose:pl-6 flex w-full flex-col gap-[var(--grid-gap)]"
+          >
             {detailSections.map(({ title, body }) => (
               <article
                 key={title}
@@ -629,18 +629,18 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
                 aria-label={`Kembali ke gallery ${project.name}`}
                 onClick={onToggleView}
                 onKeyDown={handleCardKeyDown}
-                className="bg-solid text-foreground relative flex aspect-square w-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-[var(--card-radius-expanded)] p-8 shadow-sm sm:p-8 md:p-9 lg:p-10"
+                className={`bg-solid text-foreground relative flex ${FEATURE_MEDIA_ASPECT} w-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-[var(--card-radius-expanded)] p-[clamp(1.5rem,3.5vw,2.5rem)] shadow-sm`}
               >
                 <h3
                   data-detail-text
-                  className="text-foreground/60 text-[10px] md:text-[clamp(0.9rem,1vw,1.1rem)]"
+                  className="text-foreground/60 compose:text-[clamp(0.9rem,1vw,1.1rem)] text-[length:var(--text-fluid-sm)]"
                 >
                   {title}
                 </h3>
 
                 <p
                   data-detail-text
-                  className="mt-3 text-sm leading-relaxed md:mt-6 md:text-[clamp(1.2rem,1.5vw,1.6rem)] md:leading-[1.55]"
+                  className="compose:mt-6 compose:text-[clamp(1.2rem,1.5vw,1.6rem)] compose:leading-[1.55] mt-3 text-[length:var(--text-fluid-base)] leading-relaxed"
                 >
                   {body}
                 </p>

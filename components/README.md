@@ -51,9 +51,9 @@ otomatis ikut ganti tema:
 
 ## Komponen kartu & carousel
 
-- `components/ui/PortfolioCard.tsx` — kartu berlayer **dinamis**: jumlah kartu mengikuti `project.images` (1 kartu per gambar). Front card = `images[0]` (gambar + judul project); sisanya (`images[1..]`) jadi back-layer berisi gambar (`theme` sebagai fallback bg). Saat hover, layer membuka seperti kipas dari **pivot bawah**.
+- `components/portfolio/carousel/` — kartu berlayer **dinamis**: varian `square` & `landscape` (facade di `index.ts`). Front card = `images[0]` (gambar + judul project); sisanya (`images[1..]`) jadi back-layer. Saat hover, layer membuka seperti kipas dari **pivot bawah**.
   - **Magnetic hover:** seluruh stack tertarik ke kursor + miring 3D (translate + tilt) via `useMagnetic`; spring balik saat kursor keluar. Prop tune: `magnetStrength` (0.06), `maxOffset` (12), `magnetScale` (1.015), `tilt` (7).
-- `components/ui/ProjectCarousel.tsx` — membungkus `PortfolioCard`; navigasi lewat scroll wheel + dot (vertikal di kanan saat desktop, di bawah saat mobile).
+- `components/portfolio/carousel/` — membungkus `ProjectCard`; navigasi lewat scroll wheel + dot (vertikal di kanan saat desktop, di bawah saat mobile).
 - `hooks/use-magnetic.ts` — mesin magnet reusable (rAF spring; menulis `element.style.transform` imperatif → aman hydration; abaikan touch; hormati `prefers-reduced-motion`). Dipakai `PortfolioCard` & `PortfolioButton`.
 - Sumber data: `content/projects.ts` (`Project[]`, field `slug` & `images`). Gambar proyek disimpan di `public/projects/<slug>-<n>.jpg` (diisi manual; `images[0]` = cover).
 

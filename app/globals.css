@@ -5,8 +5,45 @@
    (light|dark|system) disimpan di localStorage oleh hooks/use-theme.ts. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* Desktop composition:
+   - normal desktops / laptops
+   - tablets in landscape (iPad 1024x768 and wider)
+   Phones in landscape stay mobile because of the 600px height guard.
+   Keep in sync with lib/responsive.ts. */
+@custom-variant compose {
+  @media (min-width: 1280px),
+    (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+    @slot;
+  }
+}
+
 :root {
   color-scheme: light;
+
+  /* Fluid layout / sizing tokens */
+  --page-gutter: clamp(1.5rem, 4vw, 3rem);
+  --page-gutter-right: clamp(1rem, 3vw, 3rem);
+  --section-pad-y: clamp(2rem, 5vw, 3.5rem);
+  --grid-gap: clamp(1.5rem, 4vw, 2.5rem);
+  --stack-gap: clamp(0.75rem, 1.5vw, 1.25rem);
+  --carousel-height: clamp(19.5rem, 39svh, 24rem);
+  --project-card-width: min(
+    clamp(16rem, 30vw + 6rem, 26rem),
+    calc(var(--carousel-height) * 0.92)
+  );
+  --flipcard-width: clamp(18rem, 62vw, 28rem);
+  --flipcard-height: clamp(13rem, 34svh, 18rem);
+  --flipcard-shell-height: calc(var(--flipcard-height) + 3rem);
+
+  /* Fluid type */
+  --text-fluid-meta: clamp(0.625rem, 0.6rem + 0.08vw, 0.7rem);
+  --text-fluid-xs: clamp(0.7rem, 0.67rem + 0.15vw, 0.8rem);
+  --text-fluid-sm: clamp(0.82rem, 0.78rem + 0.2vw, 0.95rem);
+  --text-fluid-base: clamp(0.95rem, 0.9rem + 0.25vw, 1.1rem);
+  --text-fluid-card-title: clamp(1rem, 0.9rem + 0.45vw, 1.35rem);
+  --text-fluid-heading-sm: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+  --text-fluid-heading-lg: clamp(1.25rem, 0.95rem + 1.6vw, 2.25rem);
+  --text-fluid-about: clamp(1.25rem, 1.02rem + 1.1vw, 1.875rem);
 
   --background: #ffffff;
   --foreground: #1d1d1d;
@@ -16,7 +53,7 @@
   --border: rgba(23, 23, 23, 0.1);
   --accent: #4da046;
 
-  --solid: #FEFEFE;
+  --solid: #fefefe;
 
   /* Durasi shared card morph */
   --project-card-open-duration: 450ms;
@@ -53,6 +90,23 @@
   --solid: #101010;
 }
 
+/* Sizing follows the same composition switch as the `compose` variant.
+   Composition stays mobile on tablet portrait; only the proportions grow. */
+@media (min-width: 1280px),
+  (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+  :root {
+    --page-gutter: clamp(2.5rem, 13vw, 12rem);
+    --page-gutter-right: clamp(1.5rem, 3vw, 3rem);
+    --section-pad-y: clamp(3rem, 6vw, 6rem);
+    --grid-gap: clamp(2.5rem, 5vw, 5rem);
+    --carousel-height: clamp(20rem, 50svh, 43.75rem);
+    --project-card-width: min(
+      clamp(16rem, 30vw + 6rem, 26rem),
+      calc(var(--carousel-height) * 0.92)
+    );
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -72,6 +126,29 @@ body {
   color: var(--foreground);
   font-family: var(--font-rubik), sans-serif;
   overscroll-behavior-y: none;
+}
+
+/* Gallery layout: mobile composition (phones and tablet portrait) stays a
+   single column. Desktop composition uses an intrinsic auto-fit grid so the
+   number of columns follows the container width, not a fixed breakpoint.
+   The first card always spans the full row because it is the morph surface. */
+.project-gallery-grid {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (min-width: 1280px),
+  (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+  .project-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    align-items: start;
+  }
+
+  .project-gallery-grid > [data-gallery-item]:first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -119,15 +196,25 @@ html:has([data-portfolio])::-webkit-scrollbar {
   }
 }
 
-/* Saat collapse, card Home dipaksa mulai dari radius expanded supaya
-   snapshot yang ditangkap View Transition ikut punya sudut 44px. Tanpa ini
-   radius snapshot sudah 34px dan animasi clip 44 -> 34 tidak terlihat. */
-.project-card-collapse-radius {
-  animation:
-    project-cover-radius-close
-    var(--project-card-close-duration)
-    var(--project-close-ease)
-    both;
+/* Snapshot View Transition harus sudut kotak. Radius tunggal diberikan oleh
+   ::view-transition-image-pair (44 -> 34). Kalau elemen ikut membawa radius,
+   snapshot-nya ikut ter-scale mengikuti ukuran group sehingga sudut terlihat
+   dobel/aneh selama morph. */
+.project-morph-flat-radius {
+  border-radius: 0 !important;
+}
+
+/* Jangan biarkan sudut kotak terlihat kalau tidak ada View Transition. */
+@media (prefers-reduced-motion: reduce) {
+  .project-morph-flat-radius {
+    border-radius: var(--card-radius) !important;
+  }
+}
+
+@supports not (view-transition-name: none) {
+  .project-morph-flat-radius {
+    border-radius: var(--card-radius) !important;
+  }
 }
 
 ::view-transition-group(.morph-open) {
@@ -145,21 +232,25 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-image-pair(.morph-open) {
   overflow: clip;
   isolation: isolate;
-  animation:
-    project-cover-radius-open
-    var(--project-card-open-duration)
-    var(--project-open-ease)
-    both;
+  animation: project-cover-radius-open var(--project-card-open-duration)
+    var(--project-open-ease) both;
 }
 
 ::view-transition-image-pair(.morph-close) {
   overflow: clip;
   isolation: isolate;
-  animation:
-    project-cover-radius-close
-    var(--project-card-close-duration)
-    var(--project-close-ease)
-    both;
+  animation: project-cover-radius-close var(--project-card-close-duration)
+    var(--project-close-ease) both;
+}
+
+/* Pengaman bila rasio home card dan gallery card berbeda: snapshot mengikuti
+   tinggi group (block-size 100%) dan di-crop, bukan stretch. */
+::view-transition-old(.morph-open),
+::view-transition-new(.morph-open),
+::view-transition-old(.morph-close),
+::view-transition-new(.morph-close) {
+  block-size: 100%;
+  object-fit: cover;
 }
 
 /* Satu surface saja yang terlihat: tidak ada crossfade old/new yang menumpuk. */
@@ -180,7 +271,6 @@ html:has([data-portfolio])::-webkit-scrollbar {
   box-shadow: none !important;
   mix-blend-mode: normal;
 }
-
 
 /* ---------------------------------------------------------------------------
    Hero Identity: Home -> Project
@@ -252,46 +342,28 @@ html:has([data-portfolio])::-webkit-scrollbar {
 */
 
 :root:active-view-transition-type(project-open)::view-transition-old(
-  hero-home-actions
-) {
-  animation:
-    hero-home-project-exit
-    227ms
-    cubic-bezier(0.4, 0, 0.6, 1)
-    0ms
+    hero-home-actions
+  ) {
+  animation: hero-home-project-exit 227ms cubic-bezier(0.4, 0, 0.6, 1) 0ms both;
+}
+
+:root:active-view-transition-type(project-open)::view-transition-old(
+    hero-home-role
+  ) {
+  animation: hero-home-project-exit 227ms cubic-bezier(0.4, 0, 0.6, 1) 50ms both;
+}
+
+:root:active-view-transition-type(project-open)::view-transition-old(
+    hero-home-name
+  ) {
+  animation: hero-home-project-exit 227ms cubic-bezier(0.4, 0, 0.6, 1) 100ms
     both;
 }
 
 :root:active-view-transition-type(project-open)::view-transition-old(
-  hero-home-role
-) {
-  animation:
-    hero-home-project-exit
-    227ms
-    cubic-bezier(0.4, 0, 0.6, 1)
-    50ms
-    both;
-}
-
-:root:active-view-transition-type(project-open)::view-transition-old(
-  hero-home-name
-) {
-  animation:
-    hero-home-project-exit
-    227ms
-    cubic-bezier(0.4, 0, 0.6, 1)
-    100ms
-    both;
-}
-
-:root:active-view-transition-type(project-open)::view-transition-old(
-  hero-home-status
-) {
-  animation:
-    hero-home-project-exit
-    227ms
-    cubic-bezier(0.4, 0, 0.6, 1)
-    150ms
+    hero-home-status
+  ) {
+  animation: hero-home-project-exit 227ms cubic-bezier(0.4, 0, 0.6, 1) 150ms
     both;
 }
 
@@ -333,46 +405,29 @@ html:has([data-portfolio])::-webkit-scrollbar {
 */
 
 :root:active-view-transition-type(project-close)::view-transition-new(
-  hero-home-status
-) {
-  animation:
-    hero-home-project-enter
-    227ms
-    cubic-bezier(0.4, 0, 0.6, 1)
-    0ms
+    hero-home-status
+  ) {
+  animation: hero-home-project-enter 227ms cubic-bezier(0.4, 0, 0.6, 1) 0ms both;
+}
+
+:root:active-view-transition-type(project-close)::view-transition-new(
+    hero-home-name
+  ) {
+  animation: hero-home-project-enter 227ms cubic-bezier(0.4, 0, 0.6, 1) 50ms
     both;
 }
 
 :root:active-view-transition-type(project-close)::view-transition-new(
-  hero-home-name
-) {
-  animation:
-    hero-home-project-enter
-    227ms
-    cubic-bezier(0.4, 0, 0.6, 1)
-    50ms
+    hero-home-role
+  ) {
+  animation: hero-home-project-enter 227ms cubic-bezier(0.4, 0, 0.6, 1) 100ms
     both;
 }
 
 :root:active-view-transition-type(project-close)::view-transition-new(
-  hero-home-role
-) {
-  animation:
-    hero-home-project-enter
-    227ms
-    cubic-bezier(0.4, 0, 0.6, 1)
-    100ms
-    both;
-}
-
-:root:active-view-transition-type(project-close)::view-transition-new(
-  hero-home-actions
-) {
-  animation:
-    hero-home-project-enter
-    227ms
-    cubic-bezier(0.4, 0, 0.6, 1)
-    150ms
+    hero-home-actions
+  ) {
+  animation: hero-home-project-enter 227ms cubic-bezier(0.4, 0, 0.6, 1) 150ms
     both;
 }
 
@@ -388,7 +443,6 @@ html:has([data-portfolio])::-webkit-scrollbar {
     animation: none !important;
   }
 }
-
 
 /* ---------------------------------------------------------------------------
    Project information entrance / exit
@@ -423,24 +477,16 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-new(project-info-title),
 ::view-transition-new(project-info-role),
 ::view-transition-new(project-info-actions) {
-  animation:
-    project-info-item-enter
-    var(--project-panel-open-duration)
-    var(--project-transition-ease)
-    0ms
-    both;
+  animation: project-info-item-enter var(--project-panel-open-duration)
+    var(--project-transition-ease) 0ms both;
 }
 
 ::view-transition-old(project-info-category),
 ::view-transition-old(project-info-title),
 ::view-transition-old(project-info-role),
 ::view-transition-old(project-info-actions) {
-  animation:
-    project-info-item-exit
-    var(--project-panel-close-duration)
-    var(--project-transition-ease)
-    0ms
-    both;
+  animation: project-info-item-exit var(--project-panel-close-duration)
+    var(--project-transition-ease) 0ms both;
 }
 
 /* ---------------------------------------------------------------------------
@@ -473,21 +519,13 @@ html:has([data-portfolio])::-webkit-scrollbar {
 }
 
 ::view-transition-new(project-back-button) {
-  animation:
-    project-back-enter
-    var(--project-panel-open-duration)
-    var(--project-transition-ease)
-    0ms
-    both;
+  animation: project-back-enter var(--project-panel-open-duration)
+    var(--project-transition-ease) 0ms both;
 }
 
 ::view-transition-old(project-back-button) {
-  animation:
-    project-back-exit
-    var(--project-panel-close-duration)
-    var(--project-transition-ease)
-    0ms
-    both;
+  animation: project-back-exit var(--project-panel-close-duration)
+    var(--project-transition-ease) 0ms both;
 }
 
 /* ---------------------------------------------------------------------------
@@ -519,21 +557,13 @@ html:has([data-portfolio])::-webkit-scrollbar {
 }
 
 ::view-transition-new(project-mobile-dock) {
-  animation:
-    project-dock-enter
-    var(--project-panel-open-duration)
-    var(--project-transition-ease)
-    0ms
-    both;
+  animation: project-dock-enter var(--project-panel-open-duration)
+    var(--project-transition-ease) 0ms both;
 }
 
 ::view-transition-old(project-mobile-dock) {
-  animation:
-    project-dock-exit
-    var(--project-panel-close-duration)
-    var(--project-transition-ease)
-    0ms
-    both;
+  animation: project-dock-exit var(--project-panel-close-duration)
+    var(--project-transition-ease) 0ms both;
 }
 
 /* Carousel ⇄ placeholder box (home ⇄ about): efek kedalaman.
@@ -613,17 +643,27 @@ html:has([data-portfolio])::-webkit-scrollbar {
 }
 
 .flipcard-enter {
-  animation: flipcard-slide-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: flipcard-slide-in 720ms cubic-bezier(0, 0, 0.2, 1) both;
 }
 
 .flipcard-exit {
-  animation: flipcard-slide-out 320ms cubic-bezier(0.45, 0, 0.55, 1) both;
+  animation: flipcard-slide-out 720ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .flipcard-enter,
   .flipcard-exit {
     animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-morph-flat-radius,
+  [data-project-media],
+  .project-gallery-grid {
+    filter: none !important;
+    will-change: auto !important;
+    backdrop-filter: none !important;
   }
 }
 

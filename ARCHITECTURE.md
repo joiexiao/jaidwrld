@@ -131,9 +131,9 @@ Browser → Next.js (Server Component / Route Handler = BFF) → Go API
   (bukan `prefers-color-scheme`) lewat `@custom-variant dark`.
 - Logic: `hooks/use-theme.ts` (`useTheme()` + `setTheme()`), UI: `components/ui/theme-cta.tsx`.
 - Komponen **wajib** pakai token warna (`bg-surface`, `text-foreground`, dst), bukan hex.
-- Kartu proyek: `components/ui/PortfolioCard.tsx` (berlayer **dinamis** — jumlah kartu = `project.images.length`; hover buka kipas dari pivot bawah +
+- Kartu proyek: `components/portfolio/carousel/` (varian `square` & `landscape`; facade di `index.ts`; hover buka kipas dari pivot bawah +
   **magnetic hover** translate + 3D tilt seluruh stack via `hooks/use-magnetic.ts`) +
-  `components/ui/ProjectCarousel.tsx` (wheel + dot). Data dari `content/projects.ts` (`images: string[]`, `images[0]` = cover),
+  `components/portfolio/carousel/` (wheel + dot). Data dari `content/projects.ts` (`images: string[]`, `images[0]` = cover),
   gambar dari `public/projects/<slug>-<n>.jpg`. `PortfolioButton` juga pakai `useMagnetic` yang sama.
 
 ## Stack

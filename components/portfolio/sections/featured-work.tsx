@@ -1,8 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, type Variants } from "framer-motion";
-import ProjectCarousel from "@/components/ui/ProjectCarousel";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { AnimatePresence, motion, type Variants } from "framer-motion";
+import ProjectCarousel from "@/components/portfolio/carousel";
 import { isPhaseAtLeast, useIntro } from "@/components/portfolio/intro";
 import {
   setCarouselBounds,
@@ -11,6 +17,11 @@ import {
   peekTransitionContext,
   type AnimationPhase,
 } from "@/components/portfolio/nav-intent";
+import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
+import {
+  dismissIdleHint,
+  isIdleHintDismissed,
+} from "@/components/ui/idle-hints";
 import type { Project } from "@/types/project";
 
 type FeaturedWorkProps = {
@@ -28,6 +39,7 @@ type FeaturedWorkProps = {
 
 const FAN_CLOSE_MS = 300;
 const PROJECT_RETURN_MORPH_MS = 450;
+const EXPLORE_HINT_KEY = "featured-work-explore";
 
 type ReturnFanPhase = "closed" | "idle";
 
@@ -45,9 +57,10 @@ const cardVariants: Variants = {
   exitRight: {
     opacity: 0,
     x: "110vw",
+    y: 0,
     transition: {
       duration: CAROUSEL_EXIT_DURATION / 1000,
-      ease: [0.45, 0, 0.55, 1],
+      ease: [0.4, 0, 1, 1],
     },
   },
 };
@@ -103,28 +116,24 @@ export default function FeaturedWork({
 
   const carouselWrapperRef = useRef<HTMLDivElement>(null);
   const [fanClosed, setFanClosed] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window === "undefined"
-      ? true
-      : window.matchMedia("(min-width: 768px)").matches,
-  );
+  const [dotsTop, setDotsTop] = useState<number | null>(null);
   const [returnFanPhase, setReturnFanPhase] =
     useState<ReturnFanPhase>("closed");
   const [orchestratedExit, setOrchestratedExit] = useState(false);
+  const [hintDismissed, setHintDismissed] = useState(() =>
+    isIdleHintDismissed(EXPLORE_HINT_KEY),
+  );
+
+  const handleInteract = useCallback(() => {
+    dismissIdleHint(EXPLORE_HINT_KEY);
+    setHintDismissed(true);
+  }, []);
 
   // morphClose (radius dari expanded) bertahan sedikit lebih lama dari
   // timer fan (450ms) agar class tidak lepas sebelum View Transition selesai.
   const [morphCloseActive, setMorphCloseActive] = useState(
     () => initialIntent === "home-from-project",
   );
-
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 768px)");
-    const update = () => setIsDesktop(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   // Restart timer setiap kali kembali dari project, termasuk saat Home
   // dipulihkan dari route cache dan state coldReturn sebelumnya masih true.
@@ -134,10 +143,26 @@ export default function FeaturedWork({
     setReturnFanPhase("closed");
     const timer = window.setTimeout(() => {
       setReturnFanPhase("idle");
-      setMorphCloseActive(false);
     }, PROJECT_RETURN_MORPH_MS);
 
     return () => window.clearTimeout(timer);
+  }, [coldReturn, returnAnimationKey]);
+
+  // Lepas class radius kotak setelah morph card benar-benar selesai, supaya
+  // card live kembali ke radius normal tepat saat View Transition berakhir.
+  useEffect(() => {
+    if (!coldReturn) return;
+
+    let cancelled = false;
+
+    void waitForProjectCoverMorph().then(() => {
+      if (cancelled) return;
+      setMorphCloseActive(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [coldReturn, returnAnimationKey]);
 
   const fanOpen = coldReturn
@@ -184,6 +209,43 @@ export default function FeaturedWork({
 
   const fanCloseTimerRef = useRef<number | null>(null);
 
+  useLayoutEffect(() => {
+    const wrapper = carouselWrapperRef.current;
+    if (!wrapper) return;
+
+    const update = () => {
+      const media = wrapper.querySelector<HTMLElement>(
+        "[data-active] [data-project-media]",
+      );
+
+      if (!media) {
+        setDotsTop(wrapper.clientHeight / 2);
+        return;
+      }
+
+      const slide = media.closest<HTMLElement>("[data-active]");
+      const mediaHeight = media.offsetHeight;
+      const slideHeight = slide?.offsetHeight ?? mediaHeight;
+
+      // Slide aktif selalu di-center wrapper (top:50% + translateY(-50%)).
+      // offsetHeight mengabaikan transform, jadi nilainya stabil saat
+      // animasi 3D carousel berjalan.
+      setDotsTop(wrapper.clientHeight / 2 - (slideHeight - mediaHeight) / 2);
+    };
+
+    update();
+
+    const resizeObserver = new ResizeObserver(update);
+    resizeObserver.observe(wrapper);
+
+    window.addEventListener("resize", update);
+
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
   useEffect(() => {
     return () => {
       if (fanCloseTimerRef.current !== null) {
@@ -214,7 +276,11 @@ export default function FeaturedWork({
 
   useEffect(() => {
     if (aboutExit && carouselWrapperRef.current) {
-      const rect = carouselWrapperRef.current.getBoundingClientRect();
+      const wrapperRect = carouselWrapperRef.current.getBoundingClientRect();
+      const media = carouselWrapperRef.current.querySelector<HTMLElement>(
+        "[data-active] [data-project-media]",
+      );
+      const rect = media?.getBoundingClientRect() ?? wrapperRect;
 
       setCarouselBounds({
         top: rect.top,
@@ -295,16 +361,37 @@ export default function FeaturedWork({
             onOpen={onOpen}
             onCollapseComplete={onCollapseComplete}
             onPrefetch={onPrefetch}
+            onInteract={handleInteract}
             previewFan={fanOpen}
             enableLayoutId={!aboutReturn}
           />
+
+          <AnimatePresence>
+            {!hintDismissed &&
+              !closing &&
+              isCard &&
+              !aboutExit &&
+              !orchestratedExit && (
+                <motion.p
+                  key="explore-hint"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className="text-foreground/60 pointer-events-none absolute top-full left-1/2 mt-0 -translate-x-1/2 text-[length:var(--text-fluid-xs)] whitespace-nowrap compose:mt-8"
+                >
+                  Scroll or click to explore
+                </motion.p>
+              )}
+          </AnimatePresence>
         </motion.div>
       </div>
 
       {projects.length > 1 && (
         <motion.div
           key={`desktop-dots-${returnAnimationKey}`}
-          className="absolute top-1/2 right-0 hidden -translate-y-1/2 flex-col items-center gap-3 md:flex"
+          className="absolute right-[-20px] hidden -translate-y-1/2 flex-col items-center gap-3 compose:flex"
+          style={{ top: dotsTop ?? "50%" }}
           initial={active ? "hidden" : false}
           animate={
             aboutExit || orchestratedExit
@@ -322,7 +409,10 @@ export default function FeaturedWork({
               variants={dotVariants}
               aria-label={`Show ${project.name}`}
               aria-current={activeIndex === index ? "true" : undefined}
-              onClick={() => onActiveIndexChange(index)}
+              onClick={() => {
+                handleInteract();
+                onActiveIndexChange(index);
+              }}
               className={`size-1.5 rounded-full transition-all duration-300 ${
                 activeIndex === index
                   ? "bg-foreground scale-110"
@@ -336,7 +426,8 @@ export default function FeaturedWork({
       {projects.length > 1 && (
         <motion.div
           key={`mobile-dots-${returnAnimationKey}`}
-          className="absolute top-1/2 right-0 flex -translate-y-1/2 flex-col items-center gap-3 md:hidden"
+          className="absolute right-[-5px] flex -translate-y-1/2 flex-col items-center gap-3 compose:hidden"
+          style={{ top: dotsTop ?? "50%" }}
           initial={active ? "hidden" : false}
           animate={
             aboutExit || orchestratedExit
@@ -354,7 +445,10 @@ export default function FeaturedWork({
               variants={dotVariants}
               aria-label={`Show ${project.name}`}
               aria-current={activeIndex === index ? "true" : undefined}
-              onClick={() => onActiveIndexChange(index)}
+              onClick={() => {
+                handleInteract();
+                onActiveIndexChange(index);
+              }}
               className={`size-1.5 rounded-full transition-all ${
                 activeIndex === index ? "bg-foreground" : "bg-border"
               }`}

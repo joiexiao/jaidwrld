@@ -235,15 +235,15 @@ export default function HeroSection({ projects }: HeroSectionProps) {
     <IntroProvider>
       <main
         id="top"
-        className="bg-surface text-foreground relative min-h-[100svh] w-full overflow-x-clip md:min-h-[200svh]"
+        className="bg-surface text-foreground relative min-h-[100svh] w-full overflow-x-clip compose:min-h-[200svh]"
       >
-        <div className="relative flex min-h-[100svh] w-full items-center px-6 sm:px-10 md:sticky md:top-0 md:h-[100svh] md:min-h-0 lg:px-48">
+        <div className="relative flex min-h-[100svh] w-full items-center px-[var(--page-gutter)] compose:sticky compose:top-0 compose:h-[100svh] compose:min-h-0">
           <div className="fixed top-5 right-5 z-50">
             <ThemeCta />
           </div>
 
-          <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-6 py-8 md:grid-cols-[1fr_0.95fr] md:gap-10 md:py-24 lg:gap-20">
-            <section className="relative z-10 flex w-full flex-col items-center md:items-start">
+          <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-[var(--grid-gap)] py-[var(--section-pad-y)] compose:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)]">
+            <section className="relative z-10 flex w-full flex-col items-center compose:items-start">
               <HeroIdentity
                 onOpenAbout={handleOpenAbout}
                 projectExiting={closing}

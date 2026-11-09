@@ -41,8 +41,8 @@ export interface FlipCardProps {
   perspective?: number;
   stiffness?: number;
   damping?: number;
-  width?: number;
-  height?: number;
+  width?: number | string;
+  height?: number | string;
   radius?: number;
   background?: string;
   color?: string;
@@ -257,9 +257,12 @@ const FlipCard: React.FC<FlipCardProps> = ({
     willChange: "transform",
   };
 
+  const toCssLength = (value: number | string) =>
+    typeof value === "number" ? `${value}px` : value;
+
   const cardStyle = {
-    "--fc-w": `${width}px`,
-    "--fc-h": `${height}px`,
+    "--fc-w": toCssLength(width),
+    "--fc-h": toCssLength(height),
     "--fc-radius": `${radius}px`,
     "--fc-bg": background,
     "--fc-ink": color,

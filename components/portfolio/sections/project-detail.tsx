@@ -28,6 +28,7 @@ import ProjectGallery, {
 import ThemeCta from "@/components/ui/theme-cta";
 
 import { useProjectSelection } from "@/components/portfolio/project-selection";
+import { COMPOSITION_QUERY } from "@/lib/responsive";
 
 import {
   clearTransitionContext,
@@ -740,7 +741,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
   ----------------------------------------------------------------------- */
 
   useEffect(() => {
-    const isDesktop = () => window.matchMedia("(min-width: 768px)").matches;
+    const isDesktop = () => window.matchMedia(COMPOSITION_QUERY).matches;
 
     const canScroll = (element: HTMLElement) =>
       element.scrollHeight > element.clientHeight;
@@ -900,7 +901,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
   return (
     <main
       id="top"
-      className="bg-surface text-foreground relative min-h-[100svh] w-full overflow-x-clip pr-4 pl-6 sm:pr-6 sm:pl-10 md:h-[100svh] md:overflow-hidden lg:pr-12 lg:pl-48"
+      className="bg-surface text-foreground compose:h-[100svh] compose:overflow-hidden relative min-h-[100svh] w-full overflow-x-clip pr-[var(--page-gutter-right)] pl-[var(--page-gutter)]"
     >
       <div data-detail-chrome className="fixed top-5 right-5 z-50">
         <ThemeCta />
@@ -908,12 +909,12 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
 
       <div
         ref={stageRef}
-        className="relative mr-0 ml-auto grid w-full max-w-[1600px] grid-cols-1 items-stretch gap-0 md:h-full md:grid-cols-[0.85fr_1.15fr] md:grid-rows-1 md:gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20"
+        className="compose:h-full compose:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] compose:grid-rows-1 compose:gap-[var(--grid-gap)] relative mr-0 ml-auto grid w-full max-w-[1600px] grid-cols-1 items-stretch gap-0"
       >
         {/* Left: project information */}
-        <section className="relative z-0 flex w-full flex-col items-start pt-16 pb-12 md:justify-center md:py-24">
+        <section className="compose:justify-center compose:py-24 relative z-0 flex w-full flex-col items-start pt-16 pb-12">
           {/* Desktop Back button */}
-          <div className="absolute top-1/2 right-0 hidden translate-x-[calc(100%+0.75rem)] -translate-y-1/2 md:block lg:translate-x-[calc(100%+1rem)]">
+          <div className="compose:block compose:translate-x-[calc(100%+1rem)] absolute top-1/2 right-0 hidden translate-x-[calc(100%+0.75rem)] -translate-y-1/2">
             <motion.div
               ref={backButtonRef}
               initial={{ x: 80 }}
@@ -934,7 +935,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
           </div>
 
           <ViewTransition name="project-info" share="auto" default="none">
-            <div className="w-full text-center md:text-left">
+            <div className="compose:text-left w-full text-center">
               <motion.div
                 initial="hidden"
                 animate={exiting ? "exit" : "visible"}
@@ -945,7 +946,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                   onAnimationComplete={(definition) =>
                     handleInfoItemAnimationComplete("category", definition)
                   }
-                  className="text-muted mb-4 flex items-center justify-center gap-2 text-[10px] tracking-[0.18em] uppercase md:justify-start"
+                  className="text-muted compose:justify-start mb-4 flex items-center justify-center gap-2 text-[length:var(--text-fluid-meta)] tracking-[0.18em] uppercase"
                 >
                   {project.category} — {project.year}
                 </motion.div>
@@ -955,7 +956,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                   onAnimationComplete={(definition) =>
                     handleInfoItemAnimationComplete("title", definition)
                   }
-                  className="font-regular text-2xl sm:text-3xl md:text-4xl lg:text-4xl"
+                  className="font-regular text-[length:var(--text-fluid-heading-sm)] leading-[1.05]"
                 >
                   {project.name}
                 </motion.h1>
@@ -965,7 +966,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                   onAnimationComplete={(definition) =>
                     handleInfoItemAnimationComplete("role", definition)
                   }
-                  className="font-regular text-muted text-2xl sm:text-3xl md:text-4xl lg:text-4xl"
+                  className="font-regular text-muted text-[length:var(--text-fluid-heading-lg)] leading-[1.1]"
                 >
                   {project.role}
                 </motion.p>
@@ -976,7 +977,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                   onAnimationComplete={(definition) =>
                     handleInfoItemAnimationComplete("actions", definition)
                   }
-                  className="mt-12 hidden items-center gap-2 md:flex"
+                  className="compose:flex mt-12 hidden items-center gap-2"
                 >
                   <PortfolioButton
                     text
@@ -1003,11 +1004,11 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
         </section>
 
         {/* Right: gallery */}
-        <section className="relative z-20 w-full md:h-full md:min-h-0">
+        <section className="compose:h-full compose:min-h-0 relative z-20 w-full">
           <motion.div
             ref={scrollRef}
             layoutScroll
-            className="project-gallery-scroll w-full md:h-full md:min-h-0 md:[scrollbar-width:none] md:overflow-y-auto md:overscroll-contain md:[&::-webkit-scrollbar]:hidden"
+            className="project-gallery-scroll compose:h-full compose:min-h-0 compose:overflow-y-auto compose:overscroll-contain compose:[scrollbar-width:none] compose:[&::-webkit-scrollbar]:hidden w-full"
           >
             <ProjectGallery
               ref={projectGalleryRef}
@@ -1023,7 +1024,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
       {/* Mobile dock */}
       <motion.div
         data-detail-chrome
-        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-center gap-2 px-4 py-3 md:hidden"
+        className="compose:hidden fixed inset-x-0 bottom-0 z-40 flex items-center justify-center gap-2 px-4 py-3"
         initial={{ opacity: 0, y: 20 }}
         animate={exiting ? { opacity: 0, y: 34 } : { opacity: 1, y: 0 }}
         transition={{
