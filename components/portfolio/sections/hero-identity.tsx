@@ -302,7 +302,7 @@ export default function HeroIdentity({
       />
 
       {/* Actions positioning */}
-      <div className="fixed inset-x-0 bottom-6 z-40 flex w-full justify-center compose:relative compose:inset-auto compose:z-auto compose:block">
+      <div className={`fixed inset-x-0 bottom-6 z-40 flex w-full justify-center compose:relative compose:inset-auto compose:z-auto compose:block${showButtons ? "" : " pointer-events-none"}`}>
         <div
           className={
             projectExiting

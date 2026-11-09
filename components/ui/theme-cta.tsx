@@ -1,6 +1,7 @@
 "use client";
 
 import { useTheme } from "@/hooks/use-theme";
+import { playSound } from "@/lib/sound";
 
 type ThemeCtaProps = {
   className?: string;
@@ -12,6 +13,7 @@ export default function ThemeCta({ className = "" }: ThemeCtaProps) {
   const isDark = theme === "dark";
 
   const toggleTheme = () => {
+    playSound("buttonclick");
     setTheme(isDark ? "light" : "dark");
   };
 

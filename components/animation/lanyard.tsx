@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useMemo } from "react";
 import * as THREE from "three";
+import { playSound } from "@/lib/sound";
 
 type Orientation = "portrait" | "landscape";
 type Finish = "glossy" | "matte" | "holographic" | "metallic";
@@ -1632,8 +1633,10 @@ const Lanyard = ({
         press &&
         event.type === "pointerup" &&
         performance.now() - press.time < 450
-      )
+      ) {
+        playSound("cardflip");
         flip(press.point);
+      }
       press = null;
       canvas.releasePointerCapture?.(event.pointerId);
       setCursor(hovering && event.pointerType !== "touch" ? "grab" : "");

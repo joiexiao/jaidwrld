@@ -10,6 +10,7 @@ import type { Route } from "next";
 import HeroIdentity from "@/components/portfolio/sections/hero-identity";
 import FeaturedWork from "@/components/portfolio/sections/featured-work";
 import ThemeCta from "@/components/ui/theme-cta";
+import SoundToggle from "@/components/ui/sound-toggle";
 
 import { IntroProvider } from "@/components/portfolio/intro";
 import { useProjectSelection } from "@/components/portfolio/project-selection";
@@ -238,7 +239,8 @@ export default function HeroSection({ projects }: HeroSectionProps) {
         className="bg-surface text-foreground relative min-h-[100svh] w-full overflow-x-clip compose:min-h-[200svh]"
       >
         <div className="relative flex min-h-[100svh] w-full items-center px-[var(--page-gutter)] compose:sticky compose:top-0 compose:h-[100svh] compose:min-h-0">
-          <div className="fixed top-5 right-5 z-50">
+          <div className="fixed top-5 right-5 z-50 flex items-center gap-2">
+            <SoundToggle />
             <ThemeCta />
           </div>
 

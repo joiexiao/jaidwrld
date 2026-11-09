@@ -585,12 +585,12 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
     return (
       <div
         ref={contentRef}
-        className="compose:pt-8 compose:pb-8 [container-type:inline-size] flex w-full flex-col gap-[var(--grid-gap)] pb-24"
+        className="compose:pt-8 compose:pb-8 [container-type:inline-size] flex w-full flex-col gap-[var(--gallery-gap)] pb-24"
       >
         {view === "gallery" ? (
           <ul
             ref={galleryRef}
-            className="project-gallery-grid bg-surface compose:pl-6 w-full gap-[var(--grid-gap)]"
+            className="project-gallery-grid bg-surface compose:pl-6 w-full gap-[var(--gallery-gap)]"
           >
             {/* First card: shared element carousel ⇄ gallery. */}
             {galleryMedia.length > 0 && (
@@ -618,7 +618,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
         ) : (
           <div
             ref={detailRef}
-            className="compose:pl-6 flex w-full flex-col gap-[var(--grid-gap)]"
+            className="compose:pl-6 flex w-full flex-col gap-[var(--gallery-gap)]"
           >
             {detailSections.map(({ title, body }) => (
               <article

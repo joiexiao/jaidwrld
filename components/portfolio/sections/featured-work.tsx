@@ -23,6 +23,7 @@ import {
   isIdleHintDismissed,
 } from "@/components/ui/idle-hints";
 import type { Project } from "@/types/project";
+import { playSound } from "@/lib/sound";
 
 type FeaturedWorkProps = {
   projects: Project[];
@@ -306,6 +307,7 @@ export default function FeaturedWork({
         <motion.div
           key={returnAnimationKey}
           className="relative z-10 w-full"
+style={{ pointerEvents: isCard ? "auto" : "none" }}
           initial={
             !showCarousel
               ? { opacity: 1, x: 0 }
@@ -358,12 +360,16 @@ export default function FeaturedWork({
             onActiveIndexChange={onActiveIndexChange}
             closing={closing || returnClosing}
             morphClose={morphCloseActive}
-            onOpen={onOpen}
+            onOpen={() => {
+              playSound("woosh");
+              onOpen();
+            }}
             onCollapseComplete={onCollapseComplete}
             onPrefetch={onPrefetch}
             onInteract={handleInteract}
             previewFan={fanOpen}
             enableLayoutId={!aboutReturn}
+            interactive={isCard}
           />
 
           <AnimatePresence>

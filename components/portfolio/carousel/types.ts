@@ -23,6 +23,7 @@ export type ProjectCarouselProps = {
   enableWheel?: boolean;
   className?: string;
   projects: Project[];
+  interactive?: boolean;
 };
 
 export type ProjectCardProps = {

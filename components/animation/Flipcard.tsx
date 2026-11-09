@@ -21,6 +21,8 @@ import {
   type MotionStyle,
 } from "motion/react";
 
+import { playSound } from "@/lib/sound";
+
 export type FlipCardAxis = "x" | "y";
 
 export interface FlipCardProps {
@@ -248,6 +250,7 @@ const FlipCard: React.FC<FlipCardProps> = ({
     // Keyboard activation is handled by onKeyDown.
     if (event.detail === 0) return;
 
+    playSound("cardflip");
     flip();
   };
 

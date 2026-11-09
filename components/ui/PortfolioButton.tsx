@@ -15,6 +15,7 @@ import {
 import type { ButtonIcon, IconComponent } from "@/types/icon";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMagnetic } from "@/hooks/use-magnetic";
+import { playSound } from "@/lib/sound";
 import { dismissIdleHint, isIdleHintDismissed } from "@/components/ui/idle-hints";
 
 // Durasi label "copied" tampil sebelum balik ke hoverLabel.
@@ -65,6 +66,7 @@ type PortfolioButtonProps = Omit<
   copiedLabel?: string;
 
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  sound?: "buttonclick" | "woosh" | "menubutton" | "cardflip" | "detailbutton" | "collapsed" | "none";
   onPointerEnter?: (event: PointerEvent<HTMLButtonElement>) => void;
   onPointerMove?: (event: PointerEvent<HTMLButtonElement>) => void;
   onPointerLeave?: (event: PointerEvent<HTMLButtonElement>) => void;
@@ -95,6 +97,8 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
       hideIdleLabel = false,
       copiedLabel = "",
       onClick,
+
+  sound = "buttonclick",
       onPointerEnter,
       onPointerMove,
       onPointerLeave,
@@ -187,6 +191,9 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
     }, []);
 
     const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+      if (sound !== "none" && !isDisabled) {
+        playSound(sound);
+      }
       onClick?.(event);
 
       dismissIdleLabel();

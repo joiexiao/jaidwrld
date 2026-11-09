@@ -25,12 +25,10 @@
   --page-gutter-right: clamp(1rem, 3vw, 3rem);
   --section-pad-y: clamp(2rem, 5vw, 3.5rem);
   --grid-gap: clamp(1.5rem, 4vw, 2.5rem);
+  --gallery-gap: clamp(1rem, 2vw, 1.25rem);
   --stack-gap: clamp(0.75rem, 1.5vw, 1.25rem);
   --carousel-height: clamp(19.5rem, 39svh, 24rem);
-  --project-card-width: min(
-    clamp(16rem, 30vw + 6rem, 26rem),
-    calc(var(--carousel-height) * 0.92)
-  );
+  --project-card-width: clamp(17.5rem, 30vw + 6rem, 22rem);
   --flipcard-width: clamp(18rem, 62vw, 28rem);
   --flipcard-height: clamp(13rem, 34svh, 18rem);
   --flipcard-shell-height: calc(var(--flipcard-height) + 3rem);
@@ -45,6 +43,8 @@
   --text-fluid-heading-lg: clamp(1.25rem, 0.95rem + 1.6vw, 2.25rem);
   --text-fluid-about: clamp(1.25rem, 1.02rem + 1.1vw, 1.875rem);
 
+
+/*light theme colors*/
   --background: #ffffff;
   --foreground: #1d1d1d;
   --surface: #f7f7f5;
@@ -52,7 +52,7 @@
   --muted: #a5a5a3;
   --border: rgba(23, 23, 23, 0.1);
   --accent: #4da046;
-
+--strong: #FFFFFF;
   --solid: #fefefe;
 
   /* Durasi shared card morph */
@@ -76,6 +76,7 @@
   --card-radius-expanded: 44px;
 }
 
+/* Dark theme colors */
 [data-theme="dark"] {
   color-scheme: dark;
 
@@ -86,7 +87,7 @@
   --muted: #8a8a86;
   --border: rgba(237, 237, 237, 0.12);
   --accent: #4da046;
-
+  --strong: #000000;
   --solid: #101010;
 }
 
@@ -99,11 +100,9 @@
     --page-gutter-right: clamp(1.5rem, 3vw, 3rem);
     --section-pad-y: clamp(3rem, 6vw, 6rem);
     --grid-gap: clamp(2.5rem, 5vw, 5rem);
+    --gallery-gap: 2rem;
     --carousel-height: clamp(20rem, 50svh, 43.75rem);
-    --project-card-width: min(
-      clamp(16rem, 30vw + 6rem, 26rem),
-      calc(var(--carousel-height) * 0.92)
-    );
+    --project-card-width: clamp(17.5rem, 30vw + 6rem, 22rem);
   }
 }
 
@@ -116,6 +115,7 @@
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-solid: var(--solid);
+  --color-strong: var(--strong);
 
   --font-sans: var(--font-rubik);
   --font-mono: var(--font-geist-mono);

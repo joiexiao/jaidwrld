@@ -10,10 +10,12 @@ import { ChevronLeft } from "lucide-react";
 import MenuButton from "@/components/ui/menu-button";
 import { contactOptions } from "@/content/contact";
 import ThemeCta from "@/components/ui/theme-cta";
+import SoundToggle from "@/components/ui/sound-toggle";
 import IdentityHeading from "@/components/portfolio/identity-heading";
 import FlipCard from "@/components/animation/Flipcard";
 import { useTheme } from "@/hooks/use-theme";
 import { useCompositionMode } from "@/hooks/use-composition-mode";
+import { playSound } from "@/lib/sound";
 
 import { useProjectSelection } from "@/components/portfolio/project-selection";
 
@@ -434,7 +436,8 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
       id="top"
       className="bg-surface text-foreground fixed inset-0 h-dvh w-full overflow-hidden"
     >
-      <div className="fixed top-5 right-5 z-50">
+      <div className="fixed top-5 right-5 z-50 flex items-center gap-2">
+        <SoundToggle />
         <ThemeCta />
       </div>
 
@@ -588,6 +591,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                           href={collab.href}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() => playSound("buttonclick")}
                           className="cursor-pointer transition-colors"
                           style={
                             collab.hoverColor

@@ -226,6 +226,7 @@ export default function MenuButton({
       showHoverLabel={!isOpen && !showTriggerText}
       hoverLabel={triggerLabel}
       onClick={onMainClick ?? (() => updateOpen(!isOpen))}
+      sound="buttonclick"
       style={triggerStyle}
     >
       {showTriggerText ? triggerLabel : null}

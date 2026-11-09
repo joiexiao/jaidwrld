@@ -5,10 +5,12 @@
 //      Layout ini TIDAK unmount saat navigasi home ⇄ detail, jadi state di dalam
 //      provider bertahan dan `name` shared View Transition tetap konsisten.
 import { ProjectSelectionProvider } from "@/components/portfolio/project-selection";
+import SoundPreloader from "@/components/sound-preloader";
 
 export default function PortfolioLayout({ children }: LayoutProps<"/">) {
   return (
     <ProjectSelectionProvider>
+      <SoundPreloader />
       <div data-portfolio className="flex flex-1 flex-col">
         {children}
       </div>

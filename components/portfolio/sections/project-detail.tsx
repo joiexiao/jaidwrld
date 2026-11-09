@@ -26,6 +26,7 @@ import ProjectGallery, {
 } from "@/components/portfolio/sections/project-gallery";
 
 import ThemeCta from "@/components/ui/theme-cta";
+import SoundToggle from "@/components/ui/sound-toggle";
 
 import { useProjectSelection } from "@/components/portfolio/project-selection";
 import { COMPOSITION_QUERY } from "@/lib/responsive";
@@ -903,7 +904,11 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
       id="top"
       className="bg-surface text-foreground compose:h-[100svh] compose:overflow-hidden relative min-h-[100svh] w-full overflow-x-clip pr-[var(--page-gutter-right)] pl-[var(--page-gutter)]"
     >
-      <div data-detail-chrome className="fixed top-5 right-5 z-50">
+      <div
+        data-detail-chrome
+        className="fixed top-5 right-5 z-50 flex items-center gap-2"
+      >
+        <SoundToggle />
         <ThemeCta />
       </div>
 
@@ -930,6 +935,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                 icon={ArrowLeft}
                 aria-label="Kembali"
                 onClick={handleBack}
+                sound="collapsed"
               />
             </motion.div>
           </div>
@@ -985,6 +991,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                     iconPosition="left"
                     colour={view === "detail" ? "dark" : "light"}
                     onClick={handleToggleView}
+                    sound="detailbutton"
                   >
                     {toggleLabel}
                   </PortfolioButton>
@@ -1037,6 +1044,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
           icon={ArrowLeft}
           aria-label="Kembali"
           onClick={handleBack}
+          sound="collapsed"
         />
 
         <PortfolioButton
@@ -1045,6 +1053,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
           iconPosition="left"
           colour={view === "detail" ? "dark" : "light"}
           onClick={handleToggleView}
+          sound="detailbutton"
         >
           {toggleLabel}
         </PortfolioButton>

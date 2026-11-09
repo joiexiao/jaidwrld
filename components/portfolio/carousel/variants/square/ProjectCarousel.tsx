@@ -20,6 +20,7 @@ export default function ProjectCarousel({
   enableLayoutId = true,
   enableWheel = true,
   className = "",
+  interactive = true,
 }: ProjectCarouselProps) {
   useCarouselNavigation({
     activeIndex,
@@ -45,7 +46,7 @@ export default function ProjectCarousel({
         overflow: "visible",
         isolation: "isolate",
         touchAction: "none",
-        pointerEvents: closing ? "none" : "auto",
+        pointerEvents: closing || !interactive ? "none" : "auto",
       }}
     >
       {projects.map((project, index) => {
@@ -86,7 +87,7 @@ export default function ProjectCarousel({
               opacity,
               visibility: isVisible ? "visible" : "hidden",
               pointerEvents:
-                isActive && !closing && !morphClose ? "auto" : "none",
+                isActive && !closing && !morphClose && interactive ? "auto" : "none",
               transform: `
                 translate3d(0, calc(-50% + ${offsetY}px), 0)
                 scale(${scale})
