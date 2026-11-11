@@ -88,9 +88,13 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
       if (next) {
         setActiveSlug(next.slug);
+
+        // Jaga card aktif tetap warm di client cache, termasuk saat berpindah
+        // project lewat wheel/keyboard (tanpa hover).
+        router.prefetch(`/project/${next.slug}` as Route);
       }
     },
-    [closing, projects, setActiveSlug],
+    [closing, projects, router, setActiveSlug],
   );
 
   // Home -> Project.
@@ -179,15 +183,17 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
     // Aktifkan namespace Hero <-> About sebelum navigasi.
     // Ini juga berlaku ketika prefers-reduced-motion aktif.
-    flushSync(() => {
-      setAboutIdentityActive(true);
-    });
-
+    // (Dipindahkan ke handleAboutLeft — tepat sebelum push — supaya
+    // flushSync tidak menyela animasi slide-out di tengah.)
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
 
     if (reduceMotion) {
+      flushSync(() => {
+        setAboutIdentityActive(true);
+      });
+
       router.push("/about" as Route, {
         transitionTypes: ["to-about"],
       });
@@ -199,6 +205,12 @@ export default function HeroSection({ projects }: HeroSectionProps) {
   }, [router]);
 
   const handleAboutLeft = useCallback(() => {
+    // Aktifkan namespace Hero <-> About tepat sebelum push, bukan di tengah
+    // animasi slide-out (menghindari re-render sync yang menyela slide).
+    flushSync(() => {
+      setAboutIdentityActive(true);
+    });
+
     router.push("/about" as Route, {
       transitionTypes: ["to-about"],
     });
@@ -229,6 +241,44 @@ export default function HeroSection({ projects }: HeroSectionProps) {
   useEffect(() => {
     router.prefetch("/about" as Route);
   }, [router]);
+
+  // Prefetch semua project + About sedini mungkin (idle). Tanpa ini, klik cepat
+  // sebelum prefetch hover selesai bisa membuat Next commit loading fallback,
+  // sehingga pasangan View Transition `project-cover-*` tidak terbentuk dan
+  // morph card ke-skip.
+  useEffect(() => {
+    let cancelled = false;
+    let idleId: number | null = null;
+    let timeoutId: number | null = null;
+
+    const run = () => {
+      if (cancelled) return;
+
+      projects.forEach((project) => {
+        router.prefetch(`/project/${project.slug}` as Route);
+      });
+
+      router.prefetch("/about" as Route);
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(run, { timeout: 2500 });
+    } else {
+      timeoutId = window.setTimeout(run, 1200);
+    }
+
+    return () => {
+      cancelled = true;
+
+      if (idleId !== null) {
+        window.cancelIdleCallback(idleId);
+      }
+
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+    };
+  }, [projects, router]);
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
 

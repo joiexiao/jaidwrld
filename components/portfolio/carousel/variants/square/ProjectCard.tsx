@@ -190,6 +190,8 @@ export default function PortfolioCard({
     <motion.button
       type="button"
       onClick={onActivate}
+      onPointerDown={onPrefetch}
+      onFocus={onPrefetch}
       data-project-media
       aria-label={`Buka project ${project.name}`}
       style={{

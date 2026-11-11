@@ -153,6 +153,8 @@ export default function ProjectCard({
     <motion.button
       type="button"
       onClick={onActivate}
+      onPointerDown={onPrefetch}
+      onFocus={onPrefetch}
       aria-label={`Buka project ${project.name}`}
       style={{
         transform: fanOpen ? "translateY(-3px) scale(1.01)" : "none",

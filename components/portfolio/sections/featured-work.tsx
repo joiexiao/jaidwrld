@@ -189,7 +189,12 @@ export default function FeaturedWork({
 
       if (navPhase !== "navigating") return;
 
-      setOrchestratedExit(false);
+      // Jangan matikan slide-out carousel saat navigasi hero → about dimulai.
+      // Mematikannya di sini membuat `animate` berbalik ke "visible" selama
+      // beberapa frame sebelum `aboutExit` menyusul → terlihat sebagai pause.
+      if (intent !== "about-cold") {
+        setOrchestratedExit(false);
+      }
 
       if (intent === "home-from-project") {
         setColdReturn(true);

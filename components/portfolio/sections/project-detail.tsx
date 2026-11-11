@@ -25,6 +25,8 @@ import ProjectGallery, {
   type ProjectGalleryHandle,
 } from "@/components/portfolio/sections/project-gallery";
 
+import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
+
 import ThemeCta from "@/components/ui/theme-cta";
 import SoundToggle from "@/components/ui/sound-toggle";
 
@@ -186,6 +188,11 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
   const galleryCommitResolveRef = useRef<(() => void) | null>(null);
   const galleryCommitPendingRef = useRef(false);
 
+  // True selama morph project-open belum selesai. Dipakai untuk menahan
+  // toggle Gallery ⇄ Detail dan Back, karena flushSync dari keduanya bisa
+  // membatalkan View Transition yang masih preparing (morph jadi ke-skip).
+  const morphPendingRef = useRef(morphOpen);
+
   useEffect(() => {
     setActiveSlug(project.slug);
   }, [project.slug, setActiveSlug]);
@@ -195,6 +202,26 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
   }, []);
 
   useEffect(() => {
+    router.prefetch("/");
+  }, [router]);
+
+  useEffect(() => {
+    if (!morphOpen) return;
+
+    let cancelled = false;
+
+    void waitForProjectCoverMorph().then(() => {
+      if (cancelled) return;
+
+      morphPendingRef.current = false;
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [morphOpen]);
+
+  const prefetchHome = useCallback(() => {
     router.prefetch("/");
   }, [router]);
 
@@ -609,6 +636,18 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
     lockBackInput();
 
     try {
+      // Morph project-open masih berjalan? Tunggu selesai dulu. Kalau tidak,
+      // flushSync saat switch view bisa membatalkan View Transition yang
+      // sedang preparing dan morph-nya jadi ke-skip.
+      if (morphPendingRef.current) {
+        await waitForProjectCoverMorph();
+        morphPendingRef.current = false;
+      }
+
+      if (exitingRef.current || !mountedRef.current) {
+        return;
+      }
+
       if (view === "detail") {
         // Pertama, sejajarkan konten Detail agar handoff ke Gallery akurat.
         await scrollToFirstCardSafely(true);
@@ -619,6 +658,17 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
 
         // Pastikan Gallery ter-render sebelum meminta extra cards keluar.
         await switchToGalleryAndWait();
+
+        // Cover gallery adalah pasangan View Transition untuk morph collapse.
+        // Kalau belum ada di DOM, tunggu beberapa frame agar collapse tidak
+        // berjalan tanpa pasangan.
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          if (document.querySelector("[data-project-cover]")) {
+            break;
+          }
+
+          await nextFrame();
+        }
       }
 
       if (exitingRef.current || !mountedRef.current) {
@@ -671,6 +721,12 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
 
   const handleToggleView = useCallback(() => {
     if (exitingRef.current || backSequencePendingRef.current) {
+      return;
+    }
+
+    // Tahan toggle selama morph project-open belum selesai: setState ini
+    // di-flush sinkron dan bisa men-skip View Transition yang masih preparing.
+    if (morphPendingRef.current) {
       return;
     }
 
@@ -935,6 +991,8 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                 icon={ArrowLeft}
                 aria-label="Kembali"
                 onClick={handleBack}
+                onPointerDown={prefetchHome}
+                onFocus={prefetchHome}
                 sound="collapsed"
               />
             </motion.div>
@@ -1044,6 +1102,8 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
           icon={ArrowLeft}
           aria-label="Kembali"
           onClick={handleBack}
+          onPointerDown={prefetchHome}
+          onFocus={prefetchHome}
           sound="collapsed"
         />
 

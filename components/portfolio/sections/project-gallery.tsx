@@ -552,6 +552,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
         key={`${type}-${src}`}
         data-gallery-item
         data-gallery-extra={extra ? "" : undefined}
+        data-project-cover={extra ? undefined : ""}
         role="button"
         tabIndex={0}
         aria-label={`Beralih ke detail project ${project.name}`}

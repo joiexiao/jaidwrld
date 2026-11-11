@@ -286,6 +286,12 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
 async function completeExitTransition(
   onNavigate: () => void,
   transitionId: number,
@@ -324,22 +330,29 @@ async function completeExitTransition(
 
   // Jika masih ada View Transition live (misal: transisi sebelumnya belum selesai),
   // tunggu dulu agar transisi baru tidak nge-skip morph collapse yang sedang berjalan.
-  const waitForLiveViewTransition = () => {
+  const waitForLiveViewTransition = async () => {
     const anims = document.getAnimations?.();
-    if (!anims) return Promise.resolve();
+    if (!anims) return;
     const vts = Array.from(anims).filter((a) => {
       const effect = a.effect;
       if (!(effect instanceof KeyframeEffect)) return false;
       const pseudo = effect.pseudoElement;
       return typeof pseudo === "string" && pseudo.startsWith("::view-transition");
     });
-    if (!vts.length) return Promise.resolve();
+    if (!vts.length) {
+      // Belum ada animasi View Transition terdeteksi. Beri dua frame supaya
+      // transisi (jika baru dimulai) sempat terbentuk; tanpa ini navigasi
+      // berikutnya bisa memotong transisi yang masih preparing.
+      await nextFrame();
+      await nextFrame();
+      return;
+    }
 
     const settled = Promise.all(vts.map((vt) => vt.finished.catch(() => {})));
     const timeout = new Promise<void>((resolve) => {
       window.setTimeout(resolve, 1500);
     });
-    return Promise.race([settled, timeout]);
+    await Promise.race([settled, timeout]);
   };
 
   if (transitionId !== transitionVersion) return;

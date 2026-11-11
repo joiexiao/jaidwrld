@@ -127,6 +127,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
   const scrollFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollCleanupRef = useRef<(() => void) | null>(null);
   const navigatingRef = useRef(false);
+  const backScrollingRef = useRef(false);
 
   // Koreografi slide untuk menu About.
   const [coldEnter] = useState(
@@ -151,6 +152,9 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
 
   // FlipCard mobile entrance animation state.
   const [showFlipcardEnter, setShowFlipcardEnter] = useState(false);
+
+  // Reveal text about setelah FlipCard entry selesai (mobile) / langsung (desktop).
+  const [textAboutRevealed, setTextAboutRevealed] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -217,6 +221,23 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
     return () => clearTimeout(timer);
   }, [isDesktop]);
 
+  // Text about reveal: setelah FlipCard entry selesai (mobile ~760ms),
+  // langsung di desktop (tanpa FlipCard).
+  useEffect(() => {
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    if (reduceMotion) {
+      setTextAboutRevealed(true);
+      return;
+    }
+
+    const delay = isDesktop ? 0 : 760;
+    const timer = setTimeout(() => setTextAboutRevealed(true), delay);
+    return () => clearTimeout(timer);
+  }, [isDesktop]);
+
   useEffect(() => {
     return () => {
       if (scrollFallbackRef.current) {
@@ -238,6 +259,12 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
     const handleWheel = (event: WheelEvent) => {
       // Jangan scroll selama animasi transisi.
       if (isTransitioning) {
+        event.preventDefault();
+        return;
+      }
+
+      // Jangan ganggu auto-scroll (back) yang sedang berjalan.
+      if (backScrollingRef.current) {
         event.preventDefault();
         return;
       }
@@ -397,6 +424,10 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
       return;
     }
 
+    // Guard: jangan mulai scroll kedua kalau masih berjalan.
+    if (backScrollingRef.current) return;
+    backScrollingRef.current = true;
+
     const clearScrollWait = () => {
       if (scrollFallbackRef.current) {
         clearTimeout(scrollFallbackRef.current);
@@ -405,30 +436,64 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
 
       scrollCleanupRef.current?.();
       scrollCleanupRef.current = null;
+      backScrollingRef.current = false;
     };
 
-    // Gunakan GSAP tween (bukan native smooth + scrollend) agar auto-scroll
-    // bekerja konsisten di tablet portrait / mobile, sama seperti project detail.
-    scrollFallbackRef.current = setTimeout(() => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
       clearScrollWait();
-      navigateBack();
-    }, 1000);
+      scrollContainer.scrollTop = 0;
+      // Tunggu 3 frame agar momentum benar-benar mati, lalu navigasi.
+      // Jangan restore style sebelum navigateBack (hindari reflow bounce).
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            scrollContainer.scrollTop = 0;
+            navigateBack();
+          });
+        });
+      });
+    };
 
+    // Fallback safety kalau rAF loop tidak selesai.
+    scrollFallbackRef.current = setTimeout(finish, 700);
+
+    scrollContainer.style.overflowY = "hidden";
     scrollContainer.style.scrollBehavior = "auto";
-    gsap.to(scrollContainer, {
-      scrollTop: 0,
-      duration: 0.5,
-      ease: "power2.inOut",
-      overwrite: "auto",
-      onComplete: () => {
-        clearScrollWait();
-        navigateBack();
-      },
-      onInterrupt: () => {
-        clearScrollWait();
-        navigateBack();
-      },
-    });
+    scrollContainer.style.setProperty("-webkit-overflow-scrolling", "auto");
+    scrollContainer.style.overscrollBehaviorY = "none";
+    scrollContainer.style.touchAction = "none";
+
+    // Paksa reflow untuk membatalkan momentum scrolling yang sedang berjalan.
+    void scrollContainer.offsetHeight;
+    scrollContainer.scrollTop = scrollContainer.scrollTop;
+
+    // Loop rAF deterministik: scrollTop → 0 dengan ease-out cubic, clamp ≥ 0.
+    const start = scrollContainer.scrollTop;
+    const duration = 400;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      if (done) return;
+
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
+      const value = start * (1 - eased);
+
+      scrollContainer.scrollTop = Math.max(0, value);
+
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        scrollContainer.scrollTop = 0;
+        finish();
+      }
+    };
+
+    requestAnimationFrame(step);
   }, [navigateBack]);
 
   return (
@@ -463,7 +528,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
           {/* Left: first screen + About text */}
           <section className="compose:z-10 compose:items-start relative z-30 flex w-full flex-col items-center">
             {/* First screen — mobile mengikuti layout Home/Hero */}
-            <div className="compose:flex-col compose:items-start compose:justify-center flex min-h-[100svh] w-full items-center">
+            <div className="compose:flex-col compose:items-start compose:justify-center compose:min-h-[100svh] flex min-h-[92svh] w-full items-center">
               <div className="compose:block compose:py-0 grid w-full grid-cols-1 items-center gap-[var(--stack-gap)] pt-8 pb-4">
                 {/* Identity + menu */}
                 <div className="compose:text-left w-full text-center">
@@ -568,10 +633,22 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
 
             {/* Teks About — nge-peek sebagai petunjuk scroll */}
             <motion.div
-              initial={{ opacity: 0, y: 40 }}
-              animate={leaving ? { opacity: 0, y: -40 } : { opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-              className="pb:12 compose:-mt-[54px] compose:w-[120%] compose:pb-24 -mt-[24px] w-full"
+              initial={{ opacity: 0, y: 64 }}
+              animate={
+                leaving
+                  ? { opacity: 0, y: 80 }
+                  : textAboutRevealed
+                    ? { opacity: 1, y: 0 }
+                    : { opacity: 0, y: 64 }
+              }
+              transition={
+                leaving
+                  ? { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
+                  : textAboutRevealed
+                    ? { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
+                    : { duration: 0 }
+              }
+              className="pb:12 compose:-mt-[72px] compose:w-[120%] compose:pb-24 -mt-[40px] w-full"
             >
               <div
                 className="font-regular text-[length:var(--text-fluid-about)] [&_em]:italic [&_strong]:font-semibold"
@@ -641,13 +718,13 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
             {/* Fade mobile — lebih pendek, tetap menempel di bawah viewport */}
             <div
               aria-hidden="true"
-              className="from-surface via-surface/80 compose:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 h-20 bg-gradient-to-t to-transparent"
+              className="from-surface via-surface/80 compose:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 h-48 bg-gradient-to-t to-transparent"
             />
 
             {/* Fade desktop — fixed di bawah viewport, panel kiri */}
             <div
               aria-hidden="true"
-              className="from-surface compose:block pointer-events-none fixed inset-x-0 bottom-0 z-20 hidden h-24 bg-gradient-to-t to-transparent"
+              className="from-surface compose:block pointer-events-none fixed inset-x-0 bottom-0 z-20 hidden h-40 bg-gradient-to-t to-transparent"
             />
           </section>
 

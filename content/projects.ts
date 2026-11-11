@@ -29,9 +29,9 @@ export const projects: Project[] = [
     theme: "bg-[#242522]",
     accent: "bg-[#d8ff62]",
     videos: [
-      "/projects/cgf-1-video.webm",
-      "/projects/cgf-2-video.webm",
-      "/projects/cgf-3-video.webm",
+      "/projects/cgf-1.webm",
+      "/projects/cgf-2.webm",
+      "/projects/cgf-3.webm",
     ],
     images: ["/projects/cgf-4.webp"],
   },
@@ -56,8 +56,8 @@ export const projects: Project[] = [
     theme: "bg-[#d7d9d5]",
     accent: "bg-[#252822]",
     videos: [
-      "/projects/fsc-1-video.webm",
-      "/projects/fsc-2-video.webm",
+      "/projects/fsc-1.webm",
+      "/projects/fsc-2.webm",
     ],
     images: [
       "/projects/fsc-3.webp",
@@ -91,9 +91,9 @@ export const projects: Project[] = [
     theme: "bg-[#d9e0df]",
     accent: "bg-[#536d69]",
     videos: [
-      "/projects/levi-1-video.webm",
-      "/projects/levi-2-video.webm",
-      "/projects/levi-3-video.webm",
+      "/projects/levi-1.webm",
+      "/projects/levi-2.webm",
+      "/projects/levi-3.webm",
     ],
     images: ["/projects/levi-4.webp"],
   },
