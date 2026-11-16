@@ -43,7 +43,6 @@
   --text-fluid-heading-lg: clamp(1.25rem, 0.95rem + 1.6vw, 2.25rem);
   --text-fluid-about: clamp(1.25rem, 1.02rem + 1.1vw, 1.875rem);
 
-
 /*light theme colors*/
   --background: #ffffff;
   --foreground: #1d1d1d;
@@ -717,4 +716,18 @@ html:has([data-portfolio])::-webkit-scrollbar {
 ::view-transition-image-pair(hero-about-role) {
   isolation: isolate;
   mix-blend-mode: normal;
+}
+  ::view-transition-old(root), ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+/* Theme toggle: paksa semua elemen masuk ke snapshot root agar ikut ter-clip
+   oleh animasi circular, bukan bertransisi sendiri (crossfade) duluan.
+   Juga matikan CSS transition warna agar tidak desync dengan background. */
+html[data-magicui-theme-vt="active"] *,
+html[data-magicui-theme-vt="active"] *::before,
+html[data-magicui-theme-vt="active"] *::after {
+  view-transition-name: none !important;
+  transition: none !important;
 }

@@ -286,16 +286,16 @@ export default function HeroSection({ projects }: HeroSectionProps) {
     <IntroProvider>
       <main
         id="top"
-        className="bg-surface text-foreground relative min-h-[100svh] w-full overflow-x-clip compose:min-h-[200svh]"
+        className="bg-surface text-foreground compose:min-h-[200svh] relative min-h-[100svh] w-full overflow-x-clip"
       >
-        <div className="relative flex min-h-[100svh] w-full items-center px-[var(--page-gutter)] compose:sticky compose:top-0 compose:h-[100svh] compose:min-h-0">
-          <div className="fixed top-5 right-5 z-50 flex items-center gap-2">
+        <div className="compose:sticky compose:top-0 compose:h-[100svh] compose:min-h-0 relative flex min-h-[100svh] w-full items-center px-[var(--page-gutter)]">
+          <div className="fixed top-5 right-5 z-50 flex items-center gap-1">
             <SoundToggle />
             <ThemeCta />
           </div>
 
-          <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-[var(--grid-gap)] py-[var(--section-pad-y)] compose:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)]">
-            <section className="relative z-10 flex w-full flex-col items-center compose:items-start">
+          <div className="compose:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-[var(--grid-gap)] py-[var(--section-pad-y)]">
+            <section className="compose:items-start relative z-10 flex w-full flex-col items-center">
               <HeroIdentity
                 onOpenAbout={handleOpenAbout}
                 projectExiting={closing}

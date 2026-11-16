@@ -8,7 +8,7 @@ import { getAllProjects } from "@/content/projects";
 import { about } from "@/content/about";
 
 export const metadata: Metadata = {
-  title: "About — jaidwrld",
+  title: "Mujahid Azzam ╼╾ About",
   description:
     "Tentang Mujahid Azzam Darmawan — product designer, graphic designer, dan frontend developer.",
 };

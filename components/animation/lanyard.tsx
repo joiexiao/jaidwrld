@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useMemo } from "react";
+import { useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import * as THREE from "three";
 import { playSound } from "@/lib/sound";
 
@@ -935,6 +935,9 @@ const stepSimulation = (sim: any, dt: number, physics: any, time: number) => {
   sim.calm = energy < 2e-4 ? sim.calm + dt : 0;
 };
 
+// Cache gambar Lanyard yang sudah resolved, agar swap tema bisa sinkron.
+const resolvedLanyardImages = new Map<string, HTMLImageElement | null>();
+
 const Lanyard = ({
   frontImage,
   backImage,
@@ -996,7 +999,22 @@ const Lanyard = ({
     theme,
   };
 
+  // Preload gambar tema agar swap saat toggle tidak menunggu network.
   useEffect(() => {
+    ["/projects/front1.webp", "/projects/back1.webp", "/projects/front2.webp", "/projects/back2.webp"].forEach(
+      (src) => {
+        if (resolvedLanyardImages.has(src)) return;
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.decoding = "async";
+        img.onload = () => resolvedLanyardImages.set(src, img);
+        img.onerror = () => resolvedLanyardImages.set(src, null);
+        img.src = src;
+      },
+    );
+  }, []);
+
+  useLayoutEffect(() => {
     applyRef.current?.();
   });
 
@@ -1288,19 +1306,38 @@ const Lanyard = ({
 
       const imageKey = `${s.frontImage}|${s.backImage}|${s.strapImage}`;
       if (imageKey !== applied.imageKey) {
-        const token = ++imageToken;
-        Promise.all([
-          loadImage(imageCache, s.frontImage),
-          loadImage(imageCache, s.backImage),
-          loadImage(imageCache, s.strapImage),
-        ]).then(([front, back, strap]) => {
-          if (!alive || token !== imageToken) return;
-          images.front = front;
-          images.back = back;
-          images.strap = strap;
+        const frontResolved = resolvedLanyardImages.get(s.frontImage ?? "");
+        const backResolved = resolvedLanyardImages.get(s.backImage ?? "");
+        const strapResolved =
+          s.strapImage && resolvedLanyardImages.has(s.strapImage)
+            ? resolvedLanyardImages.get(s.strapImage)
+            : null;
+        const allResolved =
+          resolvedLanyardImages.has(s.frontImage ?? "") &&
+          resolvedLanyardImages.has(s.backImage ?? "") &&
+          (!s.strapImage || resolvedLanyardImages.has(s.strapImage));
+
+        if (allResolved) {
+          images.front = frontResolved ?? null;
+          images.back = backResolved ?? null;
+          images.strap = strapResolved ?? null;
           paintFaces();
           repaintStrap();
-        });
+        } else {
+          const token = ++imageToken;
+          Promise.all([
+            loadImage(imageCache, s.frontImage),
+            loadImage(imageCache, s.backImage),
+            loadImage(imageCache, s.strapImage),
+          ]).then(([front, back, strap]) => {
+            if (!alive || token !== imageToken) return;
+            images.front = front;
+            images.back = back;
+            images.strap = strap;
+            paintFaces();
+            repaintStrap();
+          });
+        }
       }
       const faceKey = `${layoutKey}|${s.cardColor ?? "#ffffff"}|${s.imageFit ?? "cover"}`;
       if (faceKey !== applied.faceKey) paintFaces();
@@ -1345,7 +1382,8 @@ const Lanyard = ({
         strapColor: s.strapColor,
         strapScale,
       };
-      start();
+      // Jangan paksa wake-up simulasi saat theme swap (menghindari stutter).
+      if (!raf) start();
     };
 
     const points = Array.from({ length: SAMPLES }, () => new THREE.Vector3());
@@ -1664,7 +1702,7 @@ const Lanyard = ({
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
 
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(view.width, view.height, false);
 
       apply();
