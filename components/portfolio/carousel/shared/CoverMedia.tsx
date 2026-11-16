@@ -5,6 +5,7 @@ type CoverMediaProps = {
   type: "video" | "image";
   alt: string;
   sizes: string;
+  priority?: boolean;
   videoRef?: (el: HTMLVideoElement | null) => void;
   className?: string;
 };
@@ -14,6 +15,7 @@ export function CoverMedia({
   type,
   alt,
   sizes,
+  priority = false,
   videoRef,
   className,
 }: CoverMediaProps) {
@@ -26,7 +28,7 @@ export function CoverMedia({
         muted
         loop
         playsInline
-        preload="metadata"
+        preload={priority ? "auto" : "metadata"}
         aria-label={alt}
         className={className}
       />
@@ -34,6 +36,13 @@ export function CoverMedia({
   }
 
   return (
-    <Image src={src} alt={alt} fill sizes={sizes} className={className} />
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes={sizes}
+      priority={priority}
+      className={className}
+    />
   );
 }

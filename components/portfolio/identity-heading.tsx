@@ -148,7 +148,7 @@ export default function IdentityHeading({
         variants={projectEntry ? projectItemVariants : statusVariants}
         transition={projectEntry ? { duration: 0 } : undefined}
       >
-        <span className="relative inline-flex size-1.5 shrink-0 -translate-y-[1px]">
+        <span className="relative inline-flex size-1.5 shrink-0 compose:-translate-y-[1px]">
           {/* Outer Dot */}
           <motion.span
             className="bg-accent absolute inset-0 rounded-full"

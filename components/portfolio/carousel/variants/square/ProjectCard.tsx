@@ -217,6 +217,7 @@ export default function PortfolioCard({
           alt={project.name}
           fill
           sizes={IMAGE_SIZES}
+          priority
           className="object-cover"
         />
       ) : null}
@@ -250,7 +251,8 @@ export default function PortfolioCard({
       className={`relative flex w-full items-center justify-center ${className}`}
     >
       {/* Back layers: tetap terlihat selama animasi collapse berjalan. */}
-      {backLayers.map(({ src, type }, index) => {
+      {fanOpen &&
+        backLayers.map(({ src, type }, index) => {
         const fan = FAN_LAYERS[Math.min(index, FAN_LAYERS.length - 1)];
 
         const rotate = collapsed ? 0 : fanOpen ? fan.hoverRotate : fan.rotate;

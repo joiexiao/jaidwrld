@@ -501,7 +501,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
       id="top"
       className="bg-surface text-foreground fixed inset-0 h-dvh w-full overflow-hidden"
     >
-      <div className="fixed top-5 right-5 z-50 flex items-center gap-2">
+      <div className="fixed top-5 right-5 z-50 flex items-center gap-1">
         <SoundToggle />
         <ThemeCta />
       </div>

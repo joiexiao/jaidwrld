@@ -170,6 +170,7 @@ export default function ProjectCard({
             type={cover.type}
             alt={project.name}
             sizes={SINGLE_IMAGE_SIZES}
+            priority
             videoRef={(el) => {
               coverVideoRef.current = el;
             }}

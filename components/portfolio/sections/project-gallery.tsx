@@ -577,6 +577,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
             alt={`${project.name} — gambar ${index + 1}`}
             fill
             sizes="(min-width: 1280px) 40vw, (min-width: 1024px) 45vw, (min-width: 768px) 90vw, 100vw"
+             priority={index === 0}
             className="object-cover"
           />
         )}

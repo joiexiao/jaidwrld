@@ -424,10 +424,10 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
                 },
               }}
               aria-hidden="true"
-              className={`font-regular pointer-events-none absolute top-full left-1/2 z-50 mt-1.5 -translate-x-1/2 text-xs whitespace-nowrap ${
+              className={`font-regular pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 text-xs whitespace-nowrap ${
                 isCopied
-                  ? "bg-foreground text-background border-border rounded-md border px-2 py-1 shadow-sm"
-                  : "text-foreground/60"
+                  ? "bottom-full mb-1.5 compose:top-full compose:mt-1.5 compose:bottom-auto compose:mb-0 bg-foreground text-background border-border rounded-md border px-2 py-1 shadow-sm"
+                  : "top-full mt-1.5 text-foreground/60"
               }`}
             >
               {isCopied ? copiedLabel : hoverLabel}
