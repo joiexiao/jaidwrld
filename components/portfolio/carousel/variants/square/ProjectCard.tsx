@@ -17,6 +17,11 @@ import { useMagnetic } from "@/hooks/use-magnetic";
 import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
 import { COVER_TRANSITION_SHARE } from "@/components/portfolio/carousel/shared/transition";
 import { isLowEndDevice } from "@/lib/device-capability";
+import {
+  isPausedRestoreActive,
+  restoreVideoState,
+  shouldStartPaused,
+} from "@/lib/video-playback";
 
 type PortfolioCardProps = {
   project: Project;
@@ -132,18 +137,19 @@ export default function PortfolioCard({
     }
   }, [collapsed]);
 
-  // Resume video saat kembali ke normal.
+  // Resume video saat kembali ke normal. Saat sesi back dari detail, video
+  // harus tetap diam di posisi terakhir (lihat lib/video-playback.ts).
   useLayoutEffect(() => {
-    if (!collapsed) {
-      coverVideoRef.current?.play().catch(() => {});
-      backVideoRefs.current.forEach((video) => {
-        video.play().catch(() => {});
-      });
-    }
+    if (collapsed || isPausedRestoreActive()) return;
+
+    coverVideoRef.current?.play().catch(() => {});
+    backVideoRefs.current.forEach((video) => {
+      video.play().catch(() => {});
+    });
   }, [collapsed]);
 
   // Collapse dari project: pause sebelum snapshot, lalu autoplay setelah
-  // morph card benar-benar selesai.
+  // morph card benar-benar selesai — kecuali ini sesi back yang harus pause.
   useLayoutEffect(() => {
     if (!morphClose) {
       return;
@@ -153,6 +159,8 @@ export default function PortfolioCard({
     backVideoRefs.current.forEach((video) => video.pause());
 
     void waitForProjectCoverMorph().then(() => {
+      if (isPausedRestoreActive()) return;
+
       coverVideoRef.current?.play().catch(() => {});
       backVideoRefs.current.forEach((video) => {
         video.play().catch(() => {});
@@ -203,12 +211,15 @@ export default function PortfolioCard({
         <video
           ref={coverVideoRef}
           src={cover.src}
-          autoPlay
+          autoPlay={!shouldStartPaused(project.slug, cover.src)}
           muted
           loop
           playsInline
           preload="metadata"
           aria-label={`${project.name} video preview`}
+          onLoadedMetadata={(event) =>
+            restoreVideoState(event.currentTarget, project.slug, cover.src)
+          }
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : cover?.type === "image" ? (
@@ -295,11 +306,14 @@ export default function PortfolioCard({
                   }
                 }}
                 src={src}
-                autoPlay
+                autoPlay={!shouldStartPaused(project.slug, src)}
                 muted
                 loop
                 playsInline
                 preload="metadata"
+                onLoadedMetadata={(event) =>
+                  restoreVideoState(event.currentTarget, project.slug, src)
+                }
                 className="absolute inset-0 h-full w-full object-cover"
               />
             ) : (

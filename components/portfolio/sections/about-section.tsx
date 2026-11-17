@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { motion, type Variants } from "framer-motion";
-import { gsap } from "gsap";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
@@ -15,6 +14,8 @@ import IdentityHeading from "@/components/portfolio/identity-heading";
 import FlipCard from "@/components/animation/Flipcard";
 import { useTheme } from "@/hooks/use-theme";
 import { useCompositionMode } from "@/hooks/use-composition-mode";
+import { useLowEndDevice } from "@/hooks/use-low-end-device";
+import { isConstrainedNetwork } from "@/lib/network-capability";
 import { playSound } from "@/lib/sound";
 
 import { useProjectSelection } from "@/components/portfolio/project-selection";
@@ -149,6 +150,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
   // Ghost hanya dirender di satu container (desktop/mobile).
   // Tablet portrait keeps the mobile composition, so Lanyard stays unmounted.
   const isDesktop = useCompositionMode();
+  const lowEnd = useLowEndDevice();
 
   // FlipCard mobile entrance animation state.
   const [showFlipcardEnter, setShowFlipcardEnter] = useState(false);
@@ -200,6 +202,8 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
   }, [coldEnter]);
 
   useEffect(() => {
+    if (isConstrainedNetwork()) return;
+
     router.prefetch("/");
   }, [router]);
 
@@ -576,7 +580,6 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                 {/* Mobile: FlipCard interaktif (tablet portrait keeps this) */}
                 <div className="compose:hidden mt-4 flex w-full flex-col items-center justify-center">
                   <div
-                    key={showFlipcardEnter ? "flipcard-enter" : "flipcard-idle"}
                     className={[
                       "flex h-[var(--flipcard-shell-height)] w-full flex-col items-center",
                       showFlipcardEnter ? "flipcard-enter" : "opacity-0",
@@ -585,28 +588,52 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                   >
                     <FlipCard
                       front={
+                        /* Kedua gambar theme sudah ada di DOM: swap hanya
+                           mengubah opacity, tidak memicu decode ulang. */
                         <div className="relative h-full w-full overflow-hidden rounded-[22px]">
                           <img
-                            src={
+                            src="/projects/front2-mobile.webp"
+                            alt=""
+                            aria-hidden="true"
+                            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
                               resolvedTheme === "dark"
-                                ? "/projects/front1-mobile.webp"
-                                : "/projects/front2-mobile.webp"
-                            }
+                                ? "opacity-0"
+                                : "opacity-100"
+                            }`}
+                          />
+                          <img
+                            src="/projects/front1-mobile.webp"
                             alt="Front preview"
-                            className="h-full w-full object-cover"
+                            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+                              resolvedTheme === "dark"
+                                ? "opacity-100"
+                                : "opacity-0"
+                            }`}
                           />
                         </div>
                       }
                       back={
+                        /* Sama seperti front: kedua gambar theme stacking,
+                           swap hanya mengubah opacity (tanpa decode ulang). */
                         <div className="bg-foreground relative h-full w-full overflow-hidden rounded-[22px]">
                           <img
-                            src={
+                            src="/projects/back2-mobile.webp"
+                            alt=""
+                            aria-hidden="true"
+                            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${
                               resolvedTheme === "dark"
-                                ? "/projects/back1-mobile.webp"
-                                : "/projects/back2-mobile.webp"
-                            }
+                                ? "opacity-0"
+                                : "opacity-100"
+                            }`}
+                          />
+                          <img
+                            src="/projects/back1-mobile.webp"
                             alt="Back preview"
-                            className="h-full w-full object-contain"
+                            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${
+                              resolvedTheme === "dark"
+                                ? "opacity-100"
+                                : "opacity-0"
+                            }`}
                           />
                         </div>
                       }
@@ -618,8 +645,8 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
                         resolvedTheme === "dark" ? "#1f1f1f" : "#e9e9e7"
                       }
                       color={resolvedTheme === "dark" ? "#ededed" : "#171717"}
-                      shadow
-                      glare
+                      shadow={!lowEnd}
+                      glare={!lowEnd}
                       hoverScale={1.02}
                     />
 

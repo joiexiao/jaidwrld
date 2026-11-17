@@ -18,7 +18,8 @@
 }
 
 :root {
-  color-scheme: light;
+  /* Default tema = dark (sumber kebenaran: hooks/use-theme.ts). */
+  color-scheme: dark;
 
   /* Fluid layout / sizing tokens */
   --page-gutter: clamp(1.5rem, 4vw, 3rem);
@@ -73,6 +74,10 @@
   /* Card rounded radius for animations */
   --card-radius: 34px;
   --card-radius-expanded: 44px;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
 }
 
 /* Dark theme colors */
@@ -724,10 +729,12 @@ html:has([data-portfolio])::-webkit-scrollbar {
 
 /* Theme toggle: paksa semua elemen masuk ke snapshot root agar ikut ter-clip
    oleh animasi circular, bukan bertransisi sendiri (crossfade) duluan.
-   Juga matikan CSS transition warna agar tidak desync dengan background. */
+   Hanya transisi warna yang dimatikan; transisi non-warna tidak perlu
+   ikut terkena global `transition: none`. */
 html[data-magicui-theme-vt="active"] *,
 html[data-magicui-theme-vt="active"] *::before,
 html[data-magicui-theme-vt="active"] *::after {
   view-transition-name: none !important;
-  transition: none !important;
+  transition-property: color, background-color, border-color, fill, stroke !important;
+  transition-duration: 0s !important;
 }

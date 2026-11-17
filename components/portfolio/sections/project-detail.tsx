@@ -32,6 +32,8 @@ import SoundToggle from "@/components/ui/sound-toggle";
 
 import { useProjectSelection } from "@/components/portfolio/project-selection";
 import { COMPOSITION_QUERY } from "@/lib/responsive";
+import { markPausedRestore } from "@/lib/video-playback";
+import { isConstrainedNetwork } from "@/lib/network-capability";
 
 import {
   clearTransitionContext,
@@ -202,6 +204,8 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
   }, []);
 
   useEffect(() => {
+    if (isConstrainedNetwork()) return;
+
     router.prefetch("/");
   }, [router]);
 
@@ -222,6 +226,8 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
   }, [morphOpen]);
 
   const prefetchHome = useCallback(() => {
+    if (isConstrainedNetwork()) return;
+
     router.prefetch("/");
   }, [router]);
 
@@ -446,6 +452,9 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
     projectGalleryRef.current?.cancelScroll();
 
     // Video detail berhenti sebelum panel exit dan morph collapse.
+    // Tandai sesi back supaya video di Home dipulihkan dalam keadaan pause,
+    // bukan autoplay dari detik 0 setelah card di-mount ulang.
+    markPausedRestore();
     projectGalleryRef.current?.pauseVideos();
 
     const reduceMotion = window.matchMedia(

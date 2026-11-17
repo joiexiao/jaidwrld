@@ -33,7 +33,7 @@ export const about: About = {
   footer:
     '<span class="text-muted">From the desk of </span>jaidwrld.',
 
-  paperImage: "/projects/avatar.png",
+  paperImage: "/projects/avatar.webp",
 
   collaborations: [
         { name: "Kala Loop", slug: "collab-two", href: "https://github.com/Juaruy", hoverColor: "var(--foreground)"},

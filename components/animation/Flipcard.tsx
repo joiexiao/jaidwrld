@@ -1,6 +1,7 @@
 "use client";
 
 import React, {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -19,7 +20,7 @@ import {
   useReducedMotion,
   type AnimationPlaybackControls,
   type MotionStyle,
-} from "motion/react";
+} from "framer-motion";
 
 import { playSound } from "@/lib/sound";
 
@@ -117,28 +118,31 @@ const FlipCard: React.FC<FlipCardProps> = ({
     )
   `;
 
-  const stopAnimation = () => {
+  const stopAnimation = useCallback(() => {
     animationRef.current?.stop();
     animationRef.current = null;
-  };
+  }, []);
 
-  const animateTo = (destination: number, instant = false) => {
-    stopAnimation();
-    targetRef.current = destination;
+  const animateTo = useCallback(
+    (destination: number, instant = false) => {
+      stopAnimation();
+      targetRef.current = destination;
 
-    if (instant || reduce) {
-      turn.jump(destination);
-      return;
-    }
+      if (instant || reduce) {
+        turn.jump(destination);
+        return;
+      }
 
-    animationRef.current = animate(turn, destination, {
-      type: "spring",
-      stiffness,
-      damping,
-      restDelta: 0.1,
-      restSpeed: 0.1,
-    });
-  };
+      animationRef.current = animate(turn, destination, {
+        type: "spring",
+        stiffness,
+        damping,
+        restDelta: 0.1,
+        restSpeed: 0.1,
+      });
+    },
+    [damping, reduce, stiffness, stopAnimation, turn],
+  );
 
   const settle = (next: boolean, instant = false, notify = true) => {
     const currentTarget = targetRef.current;
@@ -183,7 +187,7 @@ const FlipCard: React.FC<FlipCardProps> = ({
         : currentTarget + (shown ? 180 : -180);
 
     animateTo(destination);
-  }, [controlled, shown, reduce, stiffness, damping]);
+  }, [controlled, shown, animateTo]);
 
   useEffect(() => {
     return () => {
@@ -193,7 +197,7 @@ const FlipCard: React.FC<FlipCardProps> = ({
         cancelAnimationFrame(glareFrameRef.current);
       }
     };
-  }, []);
+  }, [stopAnimation]);
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!glare || disabled || event.pointerType === "touch") {

@@ -149,11 +149,14 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
     const isIconOnly = icon === "only" || (!text && icon !== false);
     const showText = text && !isIconOnly;
 
+    // "copied" harus tampil juga saat tap (pointer touch tidak pernah menghasilkan
+    // hover), jadi tidak boleh bergantung pada isHovered.
+    const hasCopiedLabel = isCopied && Boolean(copiedLabel) && !isDisabled;
+
     const shouldShowHoverLabel =
       showHoverLabel &&
-      (isCopied ? Boolean(copiedLabel) : Boolean(hoverLabel)) &&
-      isHovered &&
-      !isDisabled;
+      !isDisabled &&
+      (hasCopiedLabel || (Boolean(hoverLabel) && isHovered));
 
     const shouldShowIdleLabel =
       Boolean(idleLabel) &&
@@ -423,7 +426,9 @@ const PortfolioButton = forwardRef<HTMLButtonElement, PortfolioButtonProps>(
                   ease: [0.22, 1, 0.36, 1],
                 },
               }}
-              aria-hidden="true"
+              role={isCopied ? "status" : undefined}
+              aria-live={isCopied ? "polite" : undefined}
+              aria-hidden={isCopied ? undefined : "true"}
               className={`font-regular pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 text-xs whitespace-nowrap ${
                 isCopied
                   ? "bottom-full mb-1.5 compose:top-full compose:mt-1.5 compose:bottom-auto compose:mb-0 bg-foreground text-background border-border rounded-md border px-2 py-1 shadow-sm"

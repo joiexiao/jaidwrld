@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import * as THREE from "three";
 import { playSound } from "@/lib/sound";
+import { isLowEndDevice } from "@/lib/device-capability";
+import { subscribeLanyardPaused } from "@/lib/lanyard-motion";
 
 type Orientation = "portrait" | "landscape";
 type Finish = "glossy" | "matte" | "holographic" | "metallic";
@@ -975,59 +977,99 @@ const Lanyard = ({
     backImage ||
     (theme === "dark" ? "/projects/back1.webp" : "/projects/back2.webp");
 
-  settingsRef.current = {
-    frontImage: computedFrontImage,
-    backImage: computedBackImage,
-    imageFit: imageFit === "contain" ? "contain" : "cover",
-    cardColor,
-    orientation: orientation === "landscape" ? "landscape" : "portrait",
-    finish,
-    cornerRadius,
-    size,
-    anchor,
-    strapLength,
-    strapImage,
-    strapColor,
-    strapWidth,
-    metal,
-    gravity,
-    damping,
-    elasticity,
-    breeze,
-    interactive,
-    intro,
-    theme,
-  };
+  const settings = useMemo<LanyardProps>(
+    () => ({
+      frontImage: computedFrontImage,
+      backImage: computedBackImage,
+      imageFit: imageFit === "contain" ? "contain" : "cover",
+      cardColor,
+      orientation: orientation === "landscape" ? "landscape" : "portrait",
+      finish,
+      cornerRadius,
+      size,
+      anchor,
+      strapLength,
+      strapImage,
+      strapColor,
+      strapWidth,
+      metal,
+      gravity,
+      damping,
+      elasticity,
+      breeze,
+      interactive,
+      intro,
+      theme,
+    }),
+    [
+      computedFrontImage,
+      computedBackImage,
+      imageFit,
+      cardColor,
+      orientation,
+      finish,
+      cornerRadius,
+      size,
+      anchor,
+      strapLength,
+      strapImage,
+      strapColor,
+      strapWidth,
+      metal,
+      gravity,
+      damping,
+      elasticity,
+      breeze,
+      interactive,
+      intro,
+      theme,
+    ],
+  );
 
   // Preload gambar tema agar swap saat toggle tidak menunggu network.
   useEffect(() => {
-    ["/projects/front1.webp", "/projects/back1.webp", "/projects/front2.webp", "/projects/back2.webp"].forEach(
-      (src) => {
-        if (resolvedLanyardImages.has(src)) return;
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.decoding = "async";
-        img.onload = () => resolvedLanyardImages.set(src, img);
-        img.onerror = () => resolvedLanyardImages.set(src, null);
-        img.src = src;
-      },
-    );
+    [
+      "/projects/front1.webp",
+      "/projects/back1.webp",
+      "/projects/front2.webp",
+      "/projects/back2.webp",
+    ].forEach((src) => {
+      if (resolvedLanyardImages.has(src)) return;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
+      img.onload = () => {
+        resolvedLanyardImages.set(src, img);
+        applyRef.current?.();
+      };
+      img.onerror = () => {
+        resolvedLanyardImages.set(src, null);
+        applyRef.current?.();
+      };
+      img.src = src;
+    });
   }, []);
 
+  // apply() hanya dipanggil saat setting benar-benar berubah. Effect tanpa
+  // deps sebelumnya jalan di setiap render dan bisa memicu paintFaces() +
+  // upload tekstur di tengah circular reveal saat theme berganti.
   useLayoutEffect(() => {
+    settingsRef.current = settings;
     applyRef.current?.();
-  });
+  }, [settings]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
 
+    const lowEnd = isLowEndDevice();
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !lowEnd,
         alpha: true,
-        powerPreference: "high-performance",
+        powerPreference: lowEnd ? "default" : "high-performance",
       });
     } catch {
       return undefined;
@@ -1041,7 +1083,9 @@ const Lanyard = ({
     canvas.setAttribute("aria-hidden", "true");
     container.appendChild(canvas);
 
-    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const anisotropy = lowEnd
+      ? 1
+      : Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const scene = new THREE.Scene();
     const environment = buildEnvironment(renderer);
     scene.environment = environment.texture;
@@ -1179,6 +1223,10 @@ const Lanyard = ({
       point: THREE.Vector3;
     } | null = null;
     let imageToken = 0;
+    let simulationPaused = false;
+    const unsubscribePause = subscribeLanyardPaused((next) => {
+      simulationPaused = next;
+    });
     const reducedMotion =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -1540,13 +1588,23 @@ const Lanyard = ({
         twistDamping: 3,
         grip: 40,
         gripDamping: 6,
-        breeze: reducedMotion ? 0 : clamp(s.breeze ?? 0.5, 0, 1),
+        breeze: reducedMotion || lowEnd ? 0 : clamp(s.breeze ?? 0.5, 0, 1),
       };
     };
 
     const tick = (now: number) => {
       raf = 0;
       if (!alive) return;
+
+      // Theme VT membekukan snapshot. Jangan step/render supaya pose live
+      // tetap identik dengan snapshot saat pseudo-element dihapus nanti.
+      // `last` tetap di-update agar tidak ada lonjakan dt saat resume.
+      if (simulationPaused) {
+        last = now;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+
       const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000));
       last = now;
       time += dt;
@@ -1702,7 +1760,9 @@ const Lanyard = ({
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
 
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(
+        lowEnd ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
+      );
       renderer.setSize(view.width, view.height, false);
 
       apply();
@@ -1749,6 +1809,7 @@ const Lanyard = ({
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      unsubscribePause();
       applyRef.current = null;
       resizeObserver.disconnect();
       intersectionObserver.disconnect();

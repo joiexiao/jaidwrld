@@ -13,6 +13,7 @@ import ThemeCta from "@/components/ui/theme-cta";
 import SoundToggle from "@/components/ui/sound-toggle";
 
 import { IntroProvider } from "@/components/portfolio/intro";
+import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
 import { useProjectSelection } from "@/components/portfolio/project-selection";
 
 import { about } from "@/content/about";
@@ -25,6 +26,8 @@ import {
 } from "@/components/portfolio/nav-intent";
 
 import type { Project } from "@/types/project";
+import { clearPausedRestore } from "@/lib/video-playback";
+import { isConstrainedNetwork } from "@/lib/network-capability";
 
 type HeroSectionProps = {
   projects: Project[];
@@ -115,6 +118,9 @@ export default function HeroSection({ projects }: HeroSectionProps) {
     // WAAPI About dibatalkan SEBELUM Next mengambil snapshot transisi.
     beginProjectOpenTransition();
 
+    // Buka project baru = sesi restore back selesai. Video boleh autoplay lagi.
+    clearPausedRestore();
+
     // Kembalikan namespace ke Hero <-> Project sebelum navigasi.
     flushSync(() => {
       setAboutIdentityActive(false);
@@ -134,6 +140,8 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
   // Project / About -> Home.
   useEffect(() => {
+    let cancelled = false;
+
     const unsubscribe = subscribeNavAnimation((phase) => {
       if (phase !== "navigating") return;
 
@@ -154,8 +162,11 @@ export default function HeroSection({ projects }: HeroSectionProps) {
           returnClosingRef.current = false;
         }, 550);
 
-        // Memicu entry baru tanpa timer yang mengubah variant parent.
-        setProjectEntryKey((key) => key + 1);
+        // Entry hero ditunda sampai morph collapse selesai supaya tidak
+        // membanjiri frame yang sama dengan snapshot + fan + video.
+        void waitForProjectCoverMorph().then(() => {
+          if (!cancelled) setProjectEntryKey((key) => key + 1);
+        });
       }
 
       if (intent === "home-cold") {
@@ -168,7 +179,10 @@ export default function HeroSection({ projects }: HeroSectionProps) {
       }
     });
 
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [clearCloseTimer]);
 
   const handleOpenAbout = useCallback(() => {
@@ -217,6 +231,9 @@ export default function HeroSection({ projects }: HeroSectionProps) {
   }, [router]);
 
   const handlePrefetch = useCallback(() => {
+    // Save-Data / 2G: jangan unduh RSC payload atau warm-up gambar.
+    if (isConstrainedNetwork()) return;
+
     if (activeProject) {
       router.prefetch(`/project/${activeProject.slug}` as Route);
     }
@@ -239,6 +256,8 @@ export default function HeroSection({ projects }: HeroSectionProps) {
   }, [activeProject, setActiveSlug]);
 
   useEffect(() => {
+    if (isConstrainedNetwork()) return;
+
     router.prefetch("/about" as Route);
   }, [router]);
 
@@ -252,7 +271,7 @@ export default function HeroSection({ projects }: HeroSectionProps) {
     let timeoutId: number | null = null;
 
     const run = () => {
-      if (cancelled) return;
+      if (cancelled || isConstrainedNetwork()) return;
 
       projects.forEach((project) => {
         router.prefetch(`/project/${project.slug}` as Route);

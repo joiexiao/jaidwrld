@@ -121,9 +121,9 @@ Browser → Next.js (Server Component / Route Handler = BFF) → Go API
 
 ## Tema (light / dark / system)
 
-- **Default = light.** Preferensi user disimpan di `localStorage` (`theme`: `light|dark|system`).
-- Sumber kebenaran visual: atribut `data-theme` di `<html>` (nilai hasil resolve: `light|dark`).
-  `system` di-resolve via `matchMedia("(prefers-color-scheme: dark)")`.
+- **Default = dark.** Preferensi user disimpan di `localStorage` (`theme`: `light|dark`).
+- Sumber kebenaran visual: atribut `data-theme` di `<html>` (nilai: `light|dark`).
+  Inline script di `app/layout.tsx` dan `hooks/use-theme.ts` memakai default yang sama.
 - **Anti-flash:** inline `<script>` di `<head>` (`app/layout.tsx`) set `data-theme`
   sebelum paint; `<html>` diberi `suppressHydrationWarning`.
 - Token warna per-tema hidup di `app/globals.css` (`[data-theme="light"]` & `[data-theme="dark"]`),

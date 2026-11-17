@@ -279,6 +279,10 @@ export const GHOST_CARD_DURATION = PANEL_TRANSITION_MS;
 export const BUTTON_EXIT_DURATION = 320;
 export const PANEL_EXIT_DELAY = 30;
 
+// Batas tunggu morph VT saat navigasi lanjutan. Lebih pendek dari 1500ms lama
+// karena sekarang hanya morph yang di tunggu (bukan theme toggle).
+const MORPH_VT_TIMEOUT_MS = 800;
+
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -328,21 +332,28 @@ async function completeExitTransition(
   // Mencegah callback navigasi lama setelah transisi digantikan.
   if (transitionId !== transitionVersion) return;
 
-  // Jika masih ada View Transition live (misal: transisi sebelumnya belum selesai),
-  // tunggu dulu agar transisi baru tidak nge-skip morph collapse yang sedang berjalan.
-  const waitForLiveViewTransition = async () => {
+  // Tunggu HANYA View Transition morph project yang masih berjalan.
+  // Filter lama menunggu semua `::view-transition` (termasuk circular reveal
+  // theme 500ms), sehingga back bisa tertahan sampai theme selesai.
+  const waitForLiveMorphTransition = async () => {
     const anims = document.getAnimations?.();
     if (!anims) return;
+
+    const morphMarkers = ["project-cover", "morph-open", "morph-close"];
     const vts = Array.from(anims).filter((a) => {
       const effect = a.effect;
       if (!(effect instanceof KeyframeEffect)) return false;
       const pseudo = effect.pseudoElement;
-      return typeof pseudo === "string" && pseudo.startsWith("::view-transition");
+      return (
+        typeof pseudo === "string" &&
+        pseudo.startsWith("::view-transition") &&
+        morphMarkers.some((marker) => pseudo.includes(marker))
+      );
     });
+
     if (!vts.length) {
-      // Belum ada animasi View Transition terdeteksi. Beri dua frame supaya
-      // transisi (jika baru dimulai) sempat terbentuk; tanpa ini navigasi
-      // berikutnya bisa memotong transisi yang masih preparing.
+      // Belum ada animasi morph yang terdeteksi. Beri dua frame supaya
+      // transisi (jika baru dimulai) sempat terbentuk.
       await nextFrame();
       await nextFrame();
       return;
@@ -350,14 +361,14 @@ async function completeExitTransition(
 
     const settled = Promise.all(vts.map((vt) => vt.finished.catch(() => {})));
     const timeout = new Promise<void>((resolve) => {
-      window.setTimeout(resolve, 1500);
+      window.setTimeout(resolve, MORPH_VT_TIMEOUT_MS);
     });
     await Promise.race([settled, timeout]);
   };
 
   if (transitionId !== transitionVersion) return;
 
-  await waitForLiveViewTransition();
+  await waitForLiveMorphTransition();
 
   if (transitionId !== transitionVersion) return;
 

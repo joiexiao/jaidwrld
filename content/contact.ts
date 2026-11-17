@@ -18,7 +18,20 @@ export const contactOptions: MenuOption[] = [
     hoverLabel: "click to copy",
     copiedLabel: "copied",
     onClick: async () => {
-      await navigator.clipboard.writeText(contact.email);
+      try {
+        await navigator.clipboard.writeText(contact.email);
+      } catch {
+        // clipboard bisa ditolak (permission / non-secure context). Fallback lama:
+        const field = document.createElement("textarea");
+        field.value = contact.email;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.appendChild(field);
+        field.select();
+        document.execCommand("copy");
+        field.remove();
+      }
     },
   },
   {

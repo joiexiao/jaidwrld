@@ -18,6 +18,7 @@ import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
 import { COVER_TRANSITION_SHARE } from "@/components/portfolio/carousel/shared/transition";
 import { FEATURE_MEDIA_ASPECT } from "@/components/portfolio/carousel";
 import { COMPOSITION_QUERY } from "@/lib/responsive";
+import { captureVideoState } from "@/lib/video-playback";
 
 export type ProjectGalleryHandle = {
   scrollToFirstCard(options?: { smooth?: boolean }): Promise<void>;
@@ -76,6 +77,10 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
       };
 
       const pauseVideos = () => {
+        // Simpan posisi dulu: setelah route home mount ulang, video akan
+        // dipulihkan dalam keadaan pause di frame yang sama.
+        captureVideoState(contentRef.current, project.slug);
+
         contentRef.current?.querySelectorAll("video").forEach((video) => {
           video.pause();
         });
@@ -392,7 +397,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
         cancelScroll,
         pauseVideos,
       };
-    }, []);
+    }, [project.slug]);
 
     // Saat masuk lewat morph project-open: pause video sebelum paint supaya
     // tidak ikut "bergerak" di dalam snapshot, lalu autoplay setelah morph

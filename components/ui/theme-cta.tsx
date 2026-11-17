@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { flushSync } from "react-dom";
 
 import { animate, motion, useMotionValue, useTransform } from "framer-motion";
 
 import { useTheme } from "@/hooks/use-theme";
 import { playSound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
+import { setLanyardPaused } from "@/lib/lanyard-motion";
 
 type ThemeCtaProps = {
   className?: string;
@@ -106,6 +106,10 @@ export default function ThemeCta({ className = "" }: ThemeCtaProps) {
     const cleanup = () => {
       isTransitioningRef.current = false;
 
+      // Snapshot sudah dilepas: aman memulihkan simulasi Lanyard dari pose
+      // yang sama persis dengan yang terlihat selama transisi.
+      setLanyardPaused(false);
+
       delete root.dataset.magicuiThemeVt;
 
       root.style.removeProperty("--magicui-theme-toggle-vt-duration");
@@ -118,10 +122,14 @@ export default function ThemeCta({ className = "" }: ThemeCtaProps) {
 
     let transition: ViewTransitionLike;
 
+    // Bekukan fisika sebelum old snapshot di-capture. Kalau tidak, canvas
+    // akan loncat ke pose baru begitu snapshot VT dihapus.
+    setLanyardPaused(true);
+
     try {
-      transition = startViewTransition.call(document, () => {
-        flushSync(applyTheme);
-      });
+      // applyTheme mengubah data-theme langsung di DOM, jadi snapshot baru
+      // tetap menangkap warna tema tanpa flushSync React yang mahal.
+      transition = startViewTransition.call(document, applyTheme);
     } catch {
       cleanup();
       applyTheme();

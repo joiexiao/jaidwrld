@@ -14,6 +14,12 @@ import { motion } from "framer-motion";
 import type { ProjectCardProps } from "@/components/portfolio/carousel/types";
 import { useMagnetic } from "@/hooks/use-magnetic";
 import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
+import { isLowEndDevice } from "@/lib/device-capability";
+import {
+  isPausedRestoreActive,
+  restoreVideoState,
+  shouldStartPaused,
+} from "@/lib/video-playback";
 import {
   COVER_TRANSITION_SHARE,
   coverTransitionName,
@@ -87,7 +93,8 @@ export default function ProjectCard({
   });
 
   const collapsed = expanded || closing;
-  const fanOpen = showBackCards && (hovered || previewFan) && !collapsed;
+  const fanOpen =
+    !isLowEndDevice() && showBackCards && (hovered || previewFan) && !collapsed;
 
   // Pause video saat transition start.
   useLayoutEffect(() => {
@@ -97,17 +104,19 @@ export default function ProjectCard({
     }
   }, [collapsed]);
 
-  // Resume video saat kembali ke normal.
+  // Resume video saat kembali ke normal. Saat sesi back dari detail, video
+  // harus tetap diam di posisi terakhir (lihat lib/video-playback.ts).
   useLayoutEffect(() => {
-    if (!collapsed) {
-      coverVideoRef.current?.play().catch(() => {});
-      backVideoRefs.current.forEach((video) => {
-        video.play().catch(() => {});
-      });
-    }
+    if (collapsed || isPausedRestoreActive()) return;
+
+    coverVideoRef.current?.play().catch(() => {});
+    backVideoRefs.current.forEach((video) => {
+      video.play().catch(() => {});
+    });
   }, [collapsed]);
 
-  // Collapse: pause sebelum snapshot, autoplay setelah morph selesai.
+  // Collapse: pause sebelum snapshot, autoplay setelah morph selesai —
+  // kecuali ini sesi back yang harus pause.
   useLayoutEffect(() => {
     if (!morphClose) {
       return;
@@ -117,6 +126,8 @@ export default function ProjectCard({
     backVideoRefs.current.forEach((video) => video.pause());
 
     void waitForProjectCoverMorph().then(() => {
+      if (isPausedRestoreActive()) return;
+
       coverVideoRef.current?.play().catch(() => {});
       backVideoRefs.current.forEach((video) => {
         video.play().catch(() => {});
@@ -171,6 +182,7 @@ export default function ProjectCard({
             alt={project.name}
             sizes={SINGLE_IMAGE_SIZES}
             priority
+            projectSlug={project.slug}
             videoRef={(el) => {
               coverVideoRef.current = el;
             }}
@@ -244,11 +256,14 @@ export default function ProjectCard({
                       }
                     }}
                     src={src}
-                    autoPlay
+                    autoPlay={!shouldStartPaused(project.slug, src)}
                     muted
                     loop
                     playsInline
                     preload="metadata"
+                    onLoadedMetadata={(event) =>
+                      restoreVideoState(event.currentTarget, project.slug, src)
+                    }
                     className="absolute inset-0 h-full w-full object-cover"
                   />
                 ) : (
