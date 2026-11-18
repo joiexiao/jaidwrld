@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { flushSync } from "react-dom";
 
@@ -26,7 +32,12 @@ import {
 } from "@/components/portfolio/nav-intent";
 
 import type { Project } from "@/types/project";
-import { clearPausedRestore } from "@/lib/video-playback";
+import {
+  captureVideoState,
+  clearPausedRestore,
+  markForwardHandoff,
+  prunePausedRestore,
+} from "@/lib/video-playback";
 import { isConstrainedNetwork } from "@/lib/network-capability";
 
 type HeroSectionProps = {
@@ -120,6 +131,15 @@ export default function HeroSection({ projects }: HeroSectionProps) {
 
     // Buka project baru = sesi restore back selesai. Video boleh autoplay lagi.
     clearPausedRestore();
+
+    // Simpan frame Home SEBELUM elemen video di-unmount saat navigasi, lalu
+    // tandai handoff supaya gallery seek ke posisi ini (bukan mulai dari 0).
+    // Urutan ini penting: clearPausedRestore() mengosongkan states map.
+    // Root dibatasi ke kartu aktif agar video project lain tidak ikut masuk
+    // dalam daftar yang harus di-restore gallery.
+    const activeCard = document.querySelector("[data-active]");
+    const keys = captureVideoState(activeCard ?? document, activeProject.slug);
+    markForwardHandoff(keys);
 
     // Kembalikan namespace ke Hero <-> Project sebelum navigasi.
     flushSync(() => {
@@ -261,43 +281,26 @@ export default function HeroSection({ projects }: HeroSectionProps) {
     router.prefetch("/about" as Route);
   }, [router]);
 
-  // Prefetch semua project + About sedini mungkin (idle). Tanpa ini, klik cepat
-  // sebelum prefetch hover selesai bisa membuat Next commit loading fallback,
-  // sehingga pasangan View Transition `project-cover-*` tidak terbentuk dan
-  // morph card ke-skip.
+  // Prefetch semua project + About LANGSUNG saat mount. Versi lama menundanya
+  // lewat requestIdleCallback(2500ms); kalau user klik card sebelum idle callback
+  // jalan, Next commit fallback dulu → pasangan `project-cover-*` tidak terbentuk
+  // dan morph tampak "crash". Klik kedua normal karena cache sudah panas.
   useEffect(() => {
-    let cancelled = false;
-    let idleId: number | null = null;
-    let timeoutId: number | null = null;
+    if (isConstrainedNetwork()) return;
 
-    const run = () => {
-      if (cancelled || isConstrainedNetwork()) return;
+    projects.forEach((project) => {
+      router.prefetch(`/project/${project.slug}` as Route);
+    });
 
-      projects.forEach((project) => {
-        router.prefetch(`/project/${project.slug}` as Route);
-      });
-
-      router.prefetch("/about" as Route);
-    };
-
-    if (typeof window.requestIdleCallback === "function") {
-      idleId = window.requestIdleCallback(run, { timeout: 2500 });
-    } else {
-      timeoutId = window.setTimeout(run, 1200);
-    }
-
-    return () => {
-      cancelled = true;
-
-      if (idleId !== null) {
-        window.cancelIdleCallback(idleId);
-      }
-
-      if (timeoutId !== null) {
-        window.clearTimeout(timeoutId);
-      }
-    };
+    router.prefetch("/about" as Route);
   }, [projects, router]);
+
+  // Layout effect parent berjalan setelah layout effect kartu, jadi semua
+  // restore sudah dicoba. Sisa key yang videonya tidak ada di Home dibuang
+  // supaya sesi back tidak menggantung.
+  useLayoutEffect(() => {
+    prunePausedRestore(document);
+  }, []);
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
 

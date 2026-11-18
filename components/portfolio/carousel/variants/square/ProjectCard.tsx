@@ -40,6 +40,8 @@ type PortfolioCardProps = {
   onCollapseComplete?: () => void;
   onPrefetch?: () => void;
   previewFan?: boolean;
+  /** False = video ditahan (mis. selama intro Home). */
+  playbackEnabled?: boolean;
   showMeta?: boolean;
   showBackCards?: boolean;
   /** Override the fluid card width (CSS length). Defaults to the global token. */
@@ -93,6 +95,7 @@ export default function PortfolioCard({
   onCollapseComplete,
   onPrefetch,
   previewFan = false,
+  playbackEnabled = true,
   showBackCards = true,
   cardWidth,
 }: PortfolioCardProps) {
@@ -113,6 +116,10 @@ export default function PortfolioCard({
   const coverVideoRef = useRef<HTMLVideoElement>(null);
   const backVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
 
+  // Sesi back dibaca sekali saat mount supaya jalur resume cepat tidak
+  // bertarung dengan jalur morphClose.
+  const backSessionRef = useRef(isPausedRestoreActive());
+
   const { ref, handlers } = useMagnetic<HTMLDivElement>({
     magnetStrength,
     maxOffset,
@@ -128,6 +135,26 @@ export default function PortfolioCard({
     (hovered || previewFan) &&
     !collapsed;
 
+  // Restore posisi SEBELUM paint. currentTime boleh diset walau metadata belum
+  // ada; browser menyimpannya sebagai default playback start position, jadi
+  // snapshot morph tidak pernah menangkap frame 0.
+  useLayoutEffect(() => {
+    if (!isPausedRestoreActive()) return;
+
+    if (cover?.type === "video" && coverVideoRef.current) {
+      restoreVideoState(coverVideoRef.current, project.slug, cover.src);
+    }
+
+    project.videos?.forEach((src, index) => {
+      // Index 0 adalah cover; back layer dimulai dari media kedua.
+      if (index === 0) return;
+
+      const video = backVideoRefs.current.get(`${index - 1}-${src}`);
+
+      if (video) restoreVideoState(video, project.slug, src);
+    });
+  }, [project.slug, project.videos, cover?.src, cover?.type]);
+
   // Pause video saat transition start (expanded atau closing).
   // useLayoutEffect agar pause terjadi sebelum snapshot View Transition.
   useLayoutEffect(() => {
@@ -137,19 +164,28 @@ export default function PortfolioCard({
     }
   }, [collapsed]);
 
-  // Resume video saat kembali ke normal. Saat sesi back dari detail, video
-  // harus tetap diam di posisi terakhir (lihat lib/video-playback.ts).
+  // Resume video saat kembali ke normal. Saat sesi back dari detail, jalur
+  // morphClose yang akan memutar setelah animasi, bukan jalur ini.
+  // `playbackEnabled` false dipakai intro Home: video ditahan sampai card
+  // benar-benar terlihat.
   useLayoutEffect(() => {
-    if (collapsed || isPausedRestoreActive()) return;
+    if (!playbackEnabled) {
+      coverVideoRef.current?.pause();
+      backVideoRefs.current.forEach((video) => video.pause());
+      return;
+    }
+
+    if (collapsed || backSessionRef.current) return;
 
     coverVideoRef.current?.play().catch(() => {});
     backVideoRefs.current.forEach((video) => {
       video.play().catch(() => {});
     });
-  }, [collapsed]);
+  }, [collapsed, playbackEnabled]);
 
-  // Collapse dari project: pause sebelum snapshot, lalu autoplay setelah
-  // morph card benar-benar selesai — kecuali ini sesi back yang harus pause.
+  // Collapse dari project: pause sebelum snapshot, lalu lanjutkan dari frame
+  // restore setelah morph card selesai. Tidak ada cek live isPausedRestoreActive
+  // di sini karena sesi sudah ditutup oleh restore terakhir sebelum morph usai.
   useLayoutEffect(() => {
     if (!morphClose) {
       return;
@@ -159,8 +195,6 @@ export default function PortfolioCard({
     backVideoRefs.current.forEach((video) => video.pause());
 
     void waitForProjectCoverMorph().then(() => {
-      if (isPausedRestoreActive()) return;
-
       coverVideoRef.current?.play().catch(() => {});
       backVideoRefs.current.forEach((video) => {
         video.play().catch(() => {});
@@ -211,7 +245,9 @@ export default function PortfolioCard({
         <video
           ref={coverVideoRef}
           src={cover.src}
-          autoPlay={!shouldStartPaused(project.slug, cover.src)}
+          autoPlay={
+            playbackEnabled && !shouldStartPaused(project.slug, cover.src)
+          }
           muted
           loop
           playsInline
@@ -306,7 +342,7 @@ export default function PortfolioCard({
                   }
                 }}
                 src={src}
-                autoPlay={!shouldStartPaused(project.slug, src)}
+                autoPlay={playbackEnabled && !shouldStartPaused(project.slug, src)}
                 muted
                 loop
                 playsInline

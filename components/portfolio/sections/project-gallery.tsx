@@ -18,14 +18,20 @@ import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
 import { COVER_TRANSITION_SHARE } from "@/components/portfolio/carousel/shared/transition";
 import { FEATURE_MEDIA_ASPECT } from "@/components/portfolio/carousel";
 import { COMPOSITION_QUERY } from "@/lib/responsive";
-import { captureVideoState } from "@/lib/video-playback";
+import { playSound } from "@/lib/sound";
+import {
+  captureVideoState,
+  restoreForwardHandoff,
+  shouldStartPaused,
+} from "@/lib/video-playback";
 
 export type ProjectGalleryHandle = {
   scrollToFirstCard(options?: { smooth?: boolean }): Promise<void>;
   animateExtraCardsOut(): Promise<void>;
   animateExtraCardsIn(): Promise<void>;
   cancelScroll: () => void;
-  pauseVideos: () => void;
+  /** Pause video lalu kembalikan key state yang berhasil disimpan. */
+  pauseVideos: () => string[];
 };
 
 type ProjectGalleryProps = {
@@ -77,13 +83,13 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
       };
 
       const pauseVideos = () => {
-        // Simpan posisi dulu: setelah route home mount ulang, video akan
-        // dipulihkan dalam keadaan pause di frame yang sama.
-        captureVideoState(contentRef.current, project.slug);
-
+        // Pause DULU, baru capture, supaya currentTime tidak sempat bergerak
+        // antara pause dan pembacaan state.
         contentRef.current?.querySelectorAll("video").forEach((video) => {
           video.pause();
         });
+
+        return captureVideoState(contentRef.current, project.slug);
       };
 
       function animateExtraCardsIn(): Promise<void> {
@@ -399,9 +405,60 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
       };
     }, [project.slug]);
 
+    // Restore posisi forward SEBELUM paint, tanpa menunggu metadata. Setting
+    // currentTime pada video yang belum punya metadata disimpan browser sebagai
+    // default playback start position, jadi snapshot tidak pernah menangkap
+    // frame 0. Sesi ditutup oleh restore terakhir, bukan oleh timer metadata.
+    //
+    // `view` ikut jadi dependency karena Gallery di-mount ulang saat kembali
+    // dari view Detail di tengah proses Back. Tanpa ini video hasil remount
+    // mulai dari 0 dan posisi yang tersimpan ikut tertimpa.
+    useLayoutEffect(() => {
+      contentRef.current?.querySelectorAll("video").forEach((video) => {
+        restoreForwardHandoff(
+          video,
+          project.slug,
+          video.currentSrc || video.getAttribute("src") || "",
+        );
+      });
+    }, [project.slug, view]);
+
+    // Video yang sengaja dipasang paused (handoff/restore) harus diputar lagi
+    // setelah seek. Tunggu morph selesai supaya frame yang bergerak tidak ikut
+    // snapshot. Filter `!autoplay` dipakai supaya video yang metadata-nya telat
+    // tetap diputar (play() menunggu data) dan aman saat StrictMode
+    // menjalankan effect dua kali.
+    useLayoutEffect(() => {
+      const root = contentRef.current;
+      if (!root) return;
+
+      const held = Array.from(root.querySelectorAll("video")).filter(
+        (video) => !video.autoplay,
+      );
+
+      if (held.length === 0) return;
+
+      held.forEach((video) => video.pause());
+
+      let cancelled = false;
+
+      void waitForProjectCoverMorph().then(() => {
+        if (cancelled) return;
+
+        held.forEach((video) => {
+          video.play().catch(() => {});
+        });
+      });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [project.slug, view]);
+
     // Saat masuk lewat morph project-open: pause video sebelum paint supaya
     // tidak ikut "bergerak" di dalam snapshot, lalu autoplay setelah morph
-    // card benar-benar selesai.
+    // card benar-benar selesai. Posisi sudah di-seek oleh effect di atas, jadi
+    // play() di sini melanjutkan frame yang sama.
     useLayoutEffect(() => {
       if (!morphOpen) {
         return;
@@ -528,10 +585,17 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
       { title: "Result", body: project.result },
     ];
 
+    // Card gallery dan card detail sama-sama memicu toggle view, jadi
+    // keduanya memakai sound yang sama dengan tombol Detail/Gallery.
+    const handleCardActivate = () => {
+      playSound("detailbutton");
+      onToggleView();
+    };
+
     const handleCardKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        onToggleView();
+        handleCardActivate();
       }
     };
 
@@ -561,19 +625,22 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
         role="button"
         tabIndex={0}
         aria-label={`Beralih ke detail project ${project.name}`}
-        onClick={onToggleView}
+        onClick={handleCardActivate}
         onKeyDown={handleCardKeyDown}
         className={`relative ${FEATURE_MEDIA_ASPECT} w-full shrink-0 cursor-pointer overflow-hidden rounded-[var(--card-radius-expanded)]`}
       >
         {type === "video" ? (
           <video
             src={src}
-            autoPlay
+            autoPlay={!shouldStartPaused(project.slug, src)}
             muted
             loop
             playsInline
             preload="metadata"
             aria-label={`${project.name} video preview ${index + 1}`}
+            onLoadedMetadata={(event) =>
+              restoreForwardHandoff(event.currentTarget, project.slug, src)
+            }
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
@@ -634,7 +701,7 @@ const ProjectGallery = forwardRef<ProjectGalleryHandle, ProjectGalleryProps>(
                 role="button"
                 tabIndex={0}
                 aria-label={`Kembali ke gallery ${project.name}`}
-                onClick={onToggleView}
+                onClick={handleCardActivate}
                 onKeyDown={handleCardKeyDown}
                 className={`bg-solid text-foreground relative flex ${FEATURE_MEDIA_ASPECT} w-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-[var(--card-radius-expanded)] p-[clamp(1.5rem,3.5vw,2.5rem)] shadow-sm`}
               >

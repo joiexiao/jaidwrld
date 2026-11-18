@@ -65,6 +65,7 @@ export default function ProjectCard({
   onCollapseComplete,
   onPrefetch,
   previewFan = false,
+  playbackEnabled = true,
   showMeta = true,
   showBackCards = true,
 }: ProjectCardProps) {
@@ -84,6 +85,10 @@ export default function ProjectCard({
   const coverVideoRef = useRef<HTMLVideoElement>(null);
   const backVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
 
+  // Sesi back dibaca sekali saat mount supaya jalur resume cepat tidak
+  // bertarung dengan jalur morphClose.
+  const backSessionRef = useRef(isPausedRestoreActive());
+
   const { ref, handlers } = useMagnetic<HTMLDivElement>({
     magnetStrength,
     maxOffset,
@@ -96,6 +101,21 @@ export default function ProjectCard({
   const fanOpen =
     !isLowEndDevice() && showBackCards && (hovered || previewFan) && !collapsed;
 
+  // Restore posisi SEBELUM paint. Cover di-restore oleh CoverMedia; di sini
+  // yang ditangani adalah back layer video milik project yang sama.
+  useLayoutEffect(() => {
+    if (!isPausedRestoreActive()) return;
+
+    project.videos?.forEach((src, index) => {
+      // Index 0 adalah cover; back layer dimulai dari media kedua.
+      if (index === 0) return;
+
+      const video = backVideoRefs.current.get(`${index - 1}-${src}`);
+
+      if (video) restoreVideoState(video, project.slug, src);
+    });
+  }, [project.slug, project.videos]);
+
   // Pause video saat transition start.
   useLayoutEffect(() => {
     if (collapsed) {
@@ -104,19 +124,28 @@ export default function ProjectCard({
     }
   }, [collapsed]);
 
-  // Resume video saat kembali ke normal. Saat sesi back dari detail, video
-  // harus tetap diam di posisi terakhir (lihat lib/video-playback.ts).
+  // Resume video saat kembali ke normal. Saat sesi back dari detail, jalur
+  // morphClose yang akan memutar setelah animasi, bukan jalur ini.
+  // `playbackEnabled` false dipakai intro Home: video ditahan sampai card
+  // benar-benar terlihat.
   useLayoutEffect(() => {
-    if (collapsed || isPausedRestoreActive()) return;
+    if (!playbackEnabled) {
+      coverVideoRef.current?.pause();
+      backVideoRefs.current.forEach((video) => video.pause());
+      return;
+    }
+
+    if (collapsed || backSessionRef.current) return;
 
     coverVideoRef.current?.play().catch(() => {});
     backVideoRefs.current.forEach((video) => {
       video.play().catch(() => {});
     });
-  }, [collapsed]);
+  }, [collapsed, playbackEnabled]);
 
-  // Collapse: pause sebelum snapshot, autoplay setelah morph selesai —
-  // kecuali ini sesi back yang harus pause.
+  // Collapse: pause sebelum snapshot, lalu lanjutkan dari frame restore setelah
+  // morph selesai. Tidak ada cek live isPausedRestoreActive di sini karena sesi
+  // sudah ditutup oleh restore terakhir sebelum morph selesai.
   useLayoutEffect(() => {
     if (!morphClose) {
       return;
@@ -126,8 +155,6 @@ export default function ProjectCard({
     backVideoRefs.current.forEach((video) => video.pause());
 
     void waitForProjectCoverMorph().then(() => {
-      if (isPausedRestoreActive()) return;
-
       coverVideoRef.current?.play().catch(() => {});
       backVideoRefs.current.forEach((video) => {
         video.play().catch(() => {});
@@ -183,6 +210,7 @@ export default function ProjectCard({
             sizes={SINGLE_IMAGE_SIZES}
             priority
             projectSlug={project.slug}
+            playbackEnabled={playbackEnabled}
             videoRef={(el) => {
               coverVideoRef.current = el;
             }}
@@ -256,7 +284,9 @@ export default function ProjectCard({
                       }
                     }}
                     src={src}
-                    autoPlay={!shouldStartPaused(project.slug, src)}
+                    autoPlay={
+                      playbackEnabled && !shouldStartPaused(project.slug, src)
+                    }
                     muted
                     loop
                     playsInline

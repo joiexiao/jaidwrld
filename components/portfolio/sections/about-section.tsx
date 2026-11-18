@@ -745,7 +745,7 @@ export default function AboutSection({ projects, about }: AboutSectionProps) {
             {/* Fade mobile — lebih pendek, tetap menempel di bawah viewport */}
             <div
               aria-hidden="true"
-              className="from-surface via-surface/80 compose:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 h-48 bg-gradient-to-t to-transparent"
+              className="from-surface via-surface/80 compose:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 h-36 bg-gradient-to-t to-transparent"
             />
 
             {/* Fade desktop — fixed di bawah viewport, panel kiri */}

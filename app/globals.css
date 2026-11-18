@@ -722,19 +722,19 @@ html:has([data-portfolio])::-webkit-scrollbar {
   isolation: isolate;
   mix-blend-mode: normal;
 }
-  ::view-transition-old(root), ::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 /* Theme toggle: paksa semua elemen masuk ke snapshot root agar ikut ter-clip
    oleh animasi circular, bukan bertransisi sendiri (crossfade) duluan.
-   Hanya transisi warna yang dimatikan; transisi non-warna tidak perlu
-   ikut terkena global `transition: none`. */
+   `transition: none` mematikan semua transisi per-elemen selama snapshot;
+   lebih murah daripada menimpa transition-property satu per satu. */
 html[data-magicui-theme-vt="active"] *,
 html[data-magicui-theme-vt="active"] *::before,
 html[data-magicui-theme-vt="active"] *::after {
   view-transition-name: none !important;
-  transition-property: color, background-color, border-color, fill, stroke !important;
-  transition-duration: 0s !important;
+  transition: none !important;
 }

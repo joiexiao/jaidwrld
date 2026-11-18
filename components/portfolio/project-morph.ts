@@ -47,9 +47,13 @@ export async function waitForProjectCoverMorph(): Promise<void> {
     return;
   }
 
-  if (isLowEndDevice()) {
-    return;
-  }
+  // Low-end tidak boleh return langsung: video akan di-resume sebelum morph
+  // selesai dan menambah beban di frame yang sama dengan snapshot. Tetap
+  // tunggu, tapi dengan deteksi dan batas waktu yang lebih pendek.
+  const lowEnd = isLowEndDevice();
+  const detectFrames = lowEnd ? 2 : MORPH_DETECT_FRAMES;
+  const fallbackMs = lowEnd ? 250 : MORPH_FALLBACK_MS;
+  const hardTimeoutMs = lowEnd ? 350 : MORPH_HARD_TIMEOUT_MS;
 
   const reduceMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
@@ -61,12 +65,12 @@ export async function waitForProjectCoverMorph(): Promise<void> {
 
   // Hard timeout so the morph can never hang on low-end / dropped frames.
   const hardTimeout = new Promise<void>((resolve) => {
-    window.setTimeout(resolve, MORPH_HARD_TIMEOUT_MS);
+    window.setTimeout(resolve, hardTimeoutMs);
   });
 
   const run = async (): Promise<void> => {
     // Animasi View Transition baru muncul beberapa frame setelah mount.
-    for (let attempt = 0; attempt < MORPH_DETECT_FRAMES; attempt += 1) {
+    for (let attempt = 0; attempt < detectFrames; attempt += 1) {
       const animations = getCoverMorphAnimations();
 
       if (animations.length > 0) {
@@ -80,7 +84,7 @@ export async function waitForProjectCoverMorph(): Promise<void> {
             ),
           ),
           new Promise<void>((resolve) => {
-            window.setTimeout(resolve, MORPH_FALLBACK_MS);
+            window.setTimeout(resolve, fallbackMs);
           }),
         ]);
 

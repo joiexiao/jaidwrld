@@ -32,7 +32,11 @@ import SoundToggle from "@/components/ui/sound-toggle";
 
 import { useProjectSelection } from "@/components/portfolio/project-selection";
 import { COMPOSITION_QUERY } from "@/lib/responsive";
-import { markPausedRestore } from "@/lib/video-playback";
+import {
+  getProjectStateKeys,
+  markForwardHandoff,
+  markPausedRestore,
+} from "@/lib/video-playback";
 import { isConstrainedNetwork } from "@/lib/network-capability";
 
 import {
@@ -454,8 +458,15 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
     // Video detail berhenti sebelum panel exit dan morph collapse.
     // Tandai sesi back supaya video di Home dipulihkan dalam keadaan pause,
     // bukan autoplay dari detik 0 setelah card di-mount ulang.
-    markPausedRestore();
-    projectGalleryRef.current?.pauseVideos();
+    // Kalau sedang berada di view Detail (video gallery tidak ter-mount),
+    // pakai state terakhir yang masih tersimpan untuk project ini.
+    const capturedKeys = projectGalleryRef.current?.pauseVideos() ?? [];
+    const restoreKeys =
+      capturedKeys.length > 0
+        ? capturedKeys
+        : getProjectStateKeys(project.slug);
+
+    markPausedRestore(restoreKeys);
 
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -553,7 +564,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
       [],
       "project",
     );
-  }, [router]);
+  }, [project.slug, router]);
 
   /**
    * Menunggu animasi React View Transition yang masih aktif.
@@ -665,6 +676,11 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
           return;
         }
 
+        // Gallery akan di-mount ulang. Buka sesi forward dengan posisi terakhir
+        // yang disimpan saat pindah ke Detail, supaya cover tidak tampil dari
+        // frame 0 dan capture di startBackExit membaca waktu yang benar.
+        markForwardHandoff(getProjectStateKeys(project.slug));
+
         // Pastikan Gallery ter-render sebelum meminta extra cards keluar.
         await switchToGalleryAndWait();
 
@@ -722,6 +738,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
     scrollToFirstCardSafely,
     switchToGalleryAndWait,
     startBackExit,
+    project.slug,
   ]);
 
   /* -----------------------------------------------------------------------
@@ -741,10 +758,20 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
 
     projectGalleryRef.current?.cancelScroll();
 
+    // Gallery akan di-unmount saat masuk ke view Detail. Simpan frame terakhir
+    // supaya back ke Home tetap punya posisi segar walau user lama di_detail.
+    // Saat kembali ke Gallery, buka sesi forward dengan posisi itu agar video
+    // tidak restart dari 0.
+    if (view === "gallery") {
+      projectGalleryRef.current?.pauseVideos();
+    } else {
+      markForwardHandoff(getProjectStateKeys(project.slug));
+    }
+
     startTransition(() => {
       setView((current) => (current === "gallery" ? "detail" : "gallery"));
     });
-  }, [startTransition]);
+  }, [project.slug, startTransition, view]);
 
   /* -----------------------------------------------------------------------
      Live Preview

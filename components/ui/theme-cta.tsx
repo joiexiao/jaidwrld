@@ -5,6 +5,10 @@ import { useCallback, useEffect, useRef } from "react";
 import { animate, motion, useMotionValue, useTransform } from "framer-motion";
 
 import { useTheme } from "@/hooks/use-theme";
+import {
+  getPerformanceTier,
+  prefersReducedMotion,
+} from "@/lib/device-capability";
 import { playSound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { setLanyardPaused } from "@/lib/lanyard-motion";
@@ -16,6 +20,7 @@ type ThemeCtaProps = {
 type ViewTransitionLike = {
   ready: Promise<void>;
   finished: Promise<void>;
+  skipTransition?: () => void;
 };
 
 type DocumentWithViewTransitions = Document & {
@@ -47,9 +52,6 @@ export default function ThemeCta({ className = "" }: ThemeCtaProps) {
       if (root.dataset.magicuiThemeVt !== "active") return;
 
       delete root.dataset.magicuiThemeVt;
-
-      root.style.removeProperty("--magicui-theme-toggle-vt-duration");
-      root.style.removeProperty("--magicui-theme-vt-clip-from");
     };
   }, [cancelAnim]);
 
@@ -78,32 +80,41 @@ export default function ThemeCta({ className = "" }: ThemeCtaProps) {
 
     const startViewTransition = viewTransitionDocument.startViewTransition;
 
-    // Fallback for browsers without View Transitions API.
-    if (typeof startViewTransition !== "function") {
+    const tier = getPerformanceTier();
+
+    // Low-end dan reduce-motion langsung swap. View Transition menyalin
+    // seluruh halaman jadi snapshot; di device lambat biayanya bisa belasan
+    // detik dan selama itu tombol terkunci. Warna tetap halus lewat
+    // transition-colors yang sudah ada di komponen.
+    if (
+      typeof startViewTransition !== "function" ||
+      tier === "low" ||
+      prefersReducedMotion()
+    ) {
       applyTheme();
       return;
     }
 
-    // Get initial button position to pin the collapsed clip-path.
-    const initialRect = button.getBoundingClientRect();
-
-    const initialCenterX = initialRect.left + initialRect.width / 2;
-
-    const initialCenterY = initialRect.top + initialRect.height / 2;
+    // Batas waktu supaya transisi tidak pernah menahan lock lebih lama dari
+    // yang wajar. Kalau browser telat menyiapkan snapshot, theme tetap masuk
+    // dan snapshot dilepas lewat skipTransition().
+    const readyTimeout = tier === "medium" ? 700 : 450;
+    const finishTimeout = tier === "medium" ? 2500 : 1500;
 
     root.dataset.magicuiThemeVt = "active";
 
-    root.style.setProperty(
-      "--magicui-theme-toggle-vt-duration",
-      `${duration}ms`,
-    );
-
-    root.style.setProperty(
-      "--magicui-theme-vt-clip-from",
-      `circle(0px at ${initialCenterX}px ${initialCenterY}px)`,
-    );
+    let settled = false;
+    const timers: { ready?: number; finish?: number } = {};
+    let transition: ViewTransitionLike | null = null;
 
     const cleanup = () => {
+      if (settled) return;
+
+      settled = true;
+
+      if (timers.ready !== undefined) window.clearTimeout(timers.ready);
+      if (timers.finish !== undefined) window.clearTimeout(timers.finish);
+
       isTransitioningRef.current = false;
 
       // Snapshot sudah dilepas: aman memulihkan simulasi Lanyard dari pose
@@ -112,15 +123,20 @@ export default function ThemeCta({ className = "" }: ThemeCtaProps) {
 
       delete root.dataset.magicuiThemeVt;
 
-      root.style.removeProperty("--magicui-theme-toggle-vt-duration");
-      root.style.removeProperty("--magicui-theme-vt-clip-from");
-
       cancelAnim();
     };
 
-    isTransitioningRef.current = true;
+    const abort = () => {
+      try {
+        transition?.skipTransition?.();
+      } catch {
+        // skipTransition tidak wajib ada di semua browser.
+      }
 
-    let transition: ViewTransitionLike;
+      cleanup();
+    };
+
+    isTransitioningRef.current = true;
 
     // Bekukan fisika sebelum old snapshot di-capture. Kalau tidak, canvas
     // akan loncat ke pose baru begitu snapshot VT dihapus.
@@ -136,12 +152,30 @@ export default function ThemeCta({ className = "" }: ThemeCtaProps) {
       return;
     }
 
+    if (!transition) {
+      cleanup();
+      applyTheme();
+      return;
+    }
+
+    const activeTransition = transition;
+
+    timers.finish = window.setTimeout(abort, finishTimeout);
+
     // Release transition lock when the transition finishes.
-    transition.finished.finally(cleanup).catch(() => {});
+    activeTransition.finished.finally(cleanup).catch(() => {});
+
+    timers.ready = window.setTimeout(abort, readyTimeout);
 
     // Start circular reveal after the new snapshot is ready.
-    transition.ready
+    activeTransition.ready
       .then(() => {
+        if (timers.ready !== undefined) window.clearTimeout(timers.ready);
+
+        // Transisi sudah di-skip (timeout atau dokumen hidden): jangan bikin
+        // animasi clip di atas snapshot yang sudah dilepas.
+        if (settled) return;
+
         const { left, top, width, height } = button.getBoundingClientRect();
 
         const centerX = left + width / 2;
@@ -168,7 +202,13 @@ export default function ThemeCta({ className = "" }: ThemeCtaProps) {
 
         activeAnimRef.current = animation;
       })
-      .catch(() => {});
+      .catch(() => {
+        if (timers.ready !== undefined) window.clearTimeout(timers.ready);
+
+        // Theme sudah diterapkan. Lepas lock tanpa reveal daripada menunggu
+        // `finished` yang mungkin tidak pernah settle.
+        cleanup();
+      });
   }, [isDark, setTheme, cancelAnim]);
 
   return (

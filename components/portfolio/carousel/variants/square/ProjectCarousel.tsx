@@ -17,6 +17,7 @@ export default function ProjectCarousel({
   onPrefetch,
   onInteract,
   previewFan = false,
+  playbackEnabled = true,
   enableLayoutId = true,
   enableWheel = true,
   className = "",
@@ -113,6 +114,7 @@ export default function ProjectCarousel({
               onCollapseComplete={isActive ? onCollapseComplete : undefined}
               onPrefetch={isActive ? onPrefetch : undefined}
               previewFan={isActive && previewFan}
+              playbackEnabled={playbackEnabled}
               showBackCards={SHOW_BACK_CARDS}
               className={className}
             />

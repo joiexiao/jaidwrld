@@ -19,6 +19,8 @@ export type ProjectCarouselProps = {
   onInteract?: () => void;
   /** Paksa fan terbuka untuk animasi intro. */
   previewFan?: boolean;
+  /** False = video ditahan (mis. selama intro Home). */
+  playbackEnabled?: boolean;
   enableLayoutId?: boolean;
   enableWheel?: boolean;
   className?: string;
@@ -41,6 +43,8 @@ export type ProjectCardProps = {
   onCollapseComplete?: () => void;
   onPrefetch?: () => void;
   previewFan?: boolean;
+  /** False = video ditahan (mis. selama intro Home). */
+  playbackEnabled?: boolean;
   showMeta?: boolean;
   /** Tampilkan back/fan card di belakang front card. */
   showBackCards?: boolean;

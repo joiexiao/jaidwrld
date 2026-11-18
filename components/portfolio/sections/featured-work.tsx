@@ -102,6 +102,11 @@ export default function FeaturedWork({
   const { phase, active, advance } = useIntro();
   const isCard = isPhaseAtLeast(phase, "card");
 
+  // Video carousel baru boleh berputar setelah card rise selesai. `!active`
+  // jadi fallback untuk reduced-motion dan kembali dari project (intro tidak
+  // diputar ulang, jadi card langsung dianggap sudah terlihat).
+  const [cardsRevealed, setCardsRevealed] = useState(() => !active);
+
   const initialIntent = peekTransitionContext()?.intent;
   const [coldReturn, setColdReturn] = useState(
     () => initialIntent === "home-from-project",
@@ -269,6 +274,7 @@ export default function FeaturedWork({
 
   const handleCardRiseComplete = useCallback(() => {
     setFanClosed(true);
+    setCardsRevealed(true);
 
     if (fanCloseTimerRef.current !== null) {
       window.clearTimeout(fanCloseTimerRef.current);
@@ -302,6 +308,7 @@ export default function FeaturedWork({
   if (!activeProject) return null;
 
   const returnClosing = coldReturn && returnFanPhase === "closed";
+  const playbackEnabled = cardsRevealed || !active;
 
   return (
     <div
@@ -375,6 +382,7 @@ style={{ pointerEvents: isCard ? "auto" : "none" }}
             previewFan={fanOpen}
             enableLayoutId={!aboutReturn}
             interactive={isCard}
+            playbackEnabled={playbackEnabled}
           />
 
           <AnimatePresence>

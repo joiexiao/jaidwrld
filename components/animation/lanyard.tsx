@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import * as THREE from "three";
 import { playSound } from "@/lib/sound";
-import { isLowEndDevice } from "@/lib/device-capability";
+import { getPerformanceTier } from "@/lib/device-capability";
 import { subscribeLanyardPaused } from "@/lib/lanyard-motion";
 
 type Orientation = "portrait" | "landscape";
@@ -1062,14 +1062,17 @@ const Lanyard = ({
     const container = containerRef.current;
     if (!container) return undefined;
 
-    const lowEnd = isLowEndDevice();
+    // Tier awal dipakai untuk opsi renderer. Probe WebGL di bawah bisa
+    // menurunkan tier lagi setelah renderer tersedia.
+    const initialTier = getPerformanceTier();
+    const initialLowEnd = initialTier === "low";
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !lowEnd,
+        antialias: !initialLowEnd,
         alpha: true,
-        powerPreference: lowEnd ? "default" : "high-performance",
+        powerPreference: initialLowEnd ? "default" : "high-performance",
       });
     } catch {
       return undefined;
@@ -1083,12 +1086,41 @@ const Lanyard = ({
     canvas.setAttribute("aria-hidden", "true");
     container.appendChild(canvas);
 
+    const gl = renderer.getContext();
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    const rendererName = debugInfo
+      ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))
+      : "";
+    const webglHints = {
+      maxTextureSize: renderer.capabilities.maxTextureSize,
+      compileMs: 0,
+      firstFrameMs: 0,
+      softwareRenderer:
+        /swiftshader|llvmpipe|software|basic render/i.test(rendererName),
+    };
+
+    let tier = getPerformanceTier({ webgl: webglHints });
+    let lowEnd = tier === "low";
+
     const anisotropy = lowEnd
       ? 1
       : Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const scene = new THREE.Scene();
-    const environment = buildEnvironment(renderer);
-    scene.environment = environment.texture;
+
+    // PMREM mahal dan sering gagal di GPU lemah. Low tier memakai lampu
+    // langsung saja; kartu tetap 3D dan efek foil tidak berubah.
+    let environment: ReturnType<typeof buildEnvironment> | null = null;
+    if (tier !== "low") {
+      try {
+        environment = buildEnvironment(renderer);
+        scene.environment = environment.texture;
+      } catch (error) {
+        console.warn(
+          "Lanyard environment map failed; using direct lights.",
+          error,
+        );
+      }
+    }
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
     keyLight.position.set(-2.5, 4, 6);
@@ -1210,6 +1242,7 @@ const Lanyard = ({
     let tileRatio = 2;
     let raf = 0;
     let last = performance.now();
+    let lastStepAt = 0;
     let time = 0;
     let shaderReady = false;
     let visible = true;
@@ -1596,6 +1629,15 @@ const Lanyard = ({
       raf = 0;
       if (!alive) return;
 
+      // Low tier dibatasi 30fps saat simulasi aktif. `last` tetap di-update
+      // supaya dt tidak meloncat saat frame berikutnya benar-benar jalan.
+      if (tier === "low" && now - lastStepAt < 1000 / 30) {
+        last = now;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      lastStepAt = now;
+
       // Theme VT membekukan snapshot. Jangan step/render supaya pose live
       // tetap identik dengan snapshot saat pseudo-element dihapus nanti.
       // `last` tetap di-update agar tidak ada lonjakan dt saat resume.
@@ -1783,16 +1825,28 @@ const Lanyard = ({
     applyRef.current = apply;
     resize();
 
-    // Compile shader before the first visible render.
+    // Compile shader before the first visible render. Durasi compile dan frame
+    // pertama dipakai untuk menyempurnakan tier; throttle di tick() membaca
+    // nilai `tier` terbaru.
+    const compileStarted = performance.now();
     renderer
       .compileAsync(scene, camera)
       .then(() => {
         if (!alive) return;
 
+        webglHints.compileMs = performance.now() - compileStarted;
+        tier = getPerformanceTier({ webgl: webglHints });
+        lowEnd = tier === "low";
+
         shaderReady = true;
 
         // Render the prepared scene and start the animation.
+        const firstFrameStarted = performance.now();
         render();
+        webglHints.firstFrameMs = performance.now() - firstFrameStarted;
+        tier = getPerformanceTier({ webgl: webglHints });
+        lowEnd = tier === "low";
+
         start();
       })
       .catch((error) => {
@@ -1800,9 +1854,18 @@ const Lanyard = ({
 
         if (!alive) return;
 
+        webglHints.compileMs = performance.now() - compileStarted;
+        tier = getPerformanceTier({ webgl: webglHints });
+        lowEnd = tier === "low";
+
         // Fallback: allow rendering even if precompilation fails.
         shaderReady = true;
+        const firstFrameStarted = performance.now();
         render();
+        webglHints.firstFrameMs = performance.now() - firstFrameStarted;
+        tier = getPerformanceTier({ webgl: webglHints });
+        lowEnd = tier === "low";
+
         start();
       });
 
@@ -1833,7 +1896,7 @@ const Lanyard = ({
       [frontTexture, backTexture, strapTexture, grain, weave].forEach(
         (texture) => texture.dispose(),
       );
-      environment.dispose();
+      environment?.dispose();
       renderer.dispose();
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
