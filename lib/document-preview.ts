@@ -18,7 +18,7 @@ export const documentFiles = {
   portfolio: {
     label: "Portfolio",
     title: "Portfolio",
-    url: "/documents/portfolio.pdf",
+    url: "/documents/Mujahid-Azzam-Portfolio.pdf",
     download: "Mujahid-Azzam-Portfolio.pdf",
   },
 } as const;
