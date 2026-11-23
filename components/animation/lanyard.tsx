@@ -75,6 +75,8 @@ const BEVEL = 0.007;
 const JOINTS = 4;
 const NODE_WEIGHT = 1 / 0.05;
 const MAX_STEP = 1 / 240;
+const LOW_TIER_FRAME_MS = 1000 / 30;
+const MAX_CATCHUP_SECONDS = 0.1;
 const ITERATIONS = 2;
 const SAMPLES = 48;
 const FOV = 24;
@@ -1241,6 +1243,8 @@ const Lanyard = ({
     let strapScale = STRAP_WIDTH;
     let tileRatio = 2;
     let raf = 0;
+    // Waktu step/render terakhir yang benar-benar diproses. Frame yang di-skip
+    // oleh throttle low tier tidak boleh menggeser nilai ini.
     let last = performance.now();
     let lastStepAt = 0;
     let time = 0;
@@ -1629,10 +1633,10 @@ const Lanyard = ({
       raf = 0;
       if (!alive) return;
 
-      // Low tier dibatasi 30fps saat simulasi aktif. `last` tetap di-update
-      // supaya dt tidak meloncat saat frame berikutnya benar-benar jalan.
-      if (tier === "low" && now - lastStepAt < 1000 / 30) {
-        last = now;
+      // Low tier dibatasi 30fps saat simulasi aktif. `last` sengaja tidak
+      // di-update di sini: dt saat step berikutnya harus diukur sejak step
+      // terakhir yang benar-benar diproses, bukan sejak frame yang di-skip.
+      if (tier === "low" && now - lastStepAt < LOW_TIER_FRAME_MS) {
         raf = requestAnimationFrame(tick);
         return;
       }
@@ -1647,7 +1651,13 @@ const Lanyard = ({
         return;
       }
 
-      const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000));
+      // Batas lama 1/30 membuat simulasi ikut melambat kalau rAF drop di bawah
+      // 30fps. `stepSimulation` sudah memecah dt ke MAX_STEP, jadi catch-up
+      // terbatas ini tetap stabil tanpa mengubah durasi animasi.
+      const dt = Math.min(
+        MAX_CATCHUP_SECONDS,
+        Math.max(MAX_STEP, (now - last) / 1000),
+      );
       last = now;
       time += dt;
       const current = physics();

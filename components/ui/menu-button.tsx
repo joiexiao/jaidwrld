@@ -22,14 +22,21 @@ import {
 
 import PortfolioButton from "@/components/ui/PortfolioButton";
 
+export type MenuOptionContext = {
+  /** Trigger menu yang tetap mount saat opsi menutup menu. */
+  returnFocus: HTMLElement | null;
+};
+
 export type MenuOption = {
   icon?: ButtonIcon;
   label?: string;
   ariaLabel: string;
-  onClick?: () => void;
+  onClick?: (context?: MenuOptionContext) => void;
   showHoverLabel?: boolean;
   hoverLabel?: string;
   copiedLabel?: string;
+  /** Tutup menu setelah opsi dipilih. Default false (perilaku lama). */
+  closeOnSelect?: boolean;
 };
 
 type MenuButtonProps = {
@@ -161,12 +168,17 @@ export default function MenuButton({
 
   const handleSelect = useCallback(
     (option: MenuOption, index: number) => {
-      option.onClick?.();
+      const returnFocus =
+        rootRef.current?.querySelector<HTMLButtonElement>("button") ?? null;
+
+      option.onClick?.({ returnFocus });
       onSelect?.(option, index);
 
-      // Sengaja tidak menutup menu saat opsi diklik.
+      // Default lama: menu tetap terbuka. Opsi dengan modal menutup menu
+      // supaya Escape tidak ditangani dua kali dan fokus bisa dikembalikan.
+      if (option.closeOnSelect) updateOpen(false);
     },
-    [onSelect],
+    [onSelect, updateOpen],
   );
 
   useEffect(() => {

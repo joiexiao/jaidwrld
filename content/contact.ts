@@ -1,6 +1,7 @@
-import { Mail } from "lucide-react";
+import { FileText, Mail } from "lucide-react";
 import { GitHubLogoIcon, LinkedInLogoIcon } from "@radix-ui/react-icons";
 import type { MenuOption } from "@/components/ui/menu-button";
+import { openDocumentPreview } from "@/lib/document-preview";
 
 // Data kontak + definisi opsi menu (dipakai bersama oleh home & About).
 // Email hanya menyalin ke clipboard; LinkedIn & GitHub membuka tab baru.
@@ -46,6 +47,16 @@ export const contactOptions: MenuOption[] = [
     ariaLabel: "GitHub",
     onClick: () => {
       window.open(contact.github, "_blank", "noopener,noreferrer");
+    },
+  },
+  {
+    icon: FileText,
+    ariaLabel: "CV and portfolio",
+    showHoverLabel: true,
+    hoverLabel: "cv & portfolio",
+    closeOnSelect: true,
+    onClick: (context) => {
+      openDocumentPreview("cv", context?.returnFocus ?? null);
     },
   },
 ];

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Rubik } from "next/font/google";
 import "./globals.css";
 
+import DocumentPreviewHost from "@/components/ui/document-preview";
+
 const rubik = Rubik({
   variable: "--font-rubik",
   subsets: ["latin"],
@@ -28,7 +30,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        <DocumentPreviewHost />
+      </body>
     </html>
   );
 }
