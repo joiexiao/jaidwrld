@@ -97,6 +97,35 @@ export const projects: Project[] = [
     ],
     images: ["/projects/levi-4.webp"],
   },
+  
+{
+  slug: "kurban-astra-2025",
+  number: "04",
+  name: "Kurban Astra 2025",
+  category: "Event Graphic Design",
+  year: "2025",
+  description:
+    "A graphic design project for Astra's annual livestock handover program, focusing on creating visual materials that reflect the event's updated branding.",
+  about:
+    "Kurban Astra 2025 is an annual livestock handover program organized by Astra, involving more than 50 partner companies. The event uses visual materials to represent its identity and activities.",
+  challenge:
+    "How can the event's existing visual style be updated to match the new branding while maintaining a consistent look across different materials?",
+  solution:
+    "Redesigned previous-year visual materials by applying the updated event branding and creating graphic layouts that follow the new visual direction.",
+  result:
+    "The updated designs gave the event's visual materials a more consistent look and better alignment with its 2025 branding.",
+  role: "Graphic Designer",
+  tech: ["Graphic Design", "Branding", "Visual Design"],
+  theme: "bg-[#e8e5dc]",
+  accent: "bg-[#315b42]",
+  images: [
+    "/projects/YAA-1.webp",
+    "/projects/YAA-2.webp",
+    "/projects/YAA-3.webp",
+    "/projects/YAA-4.webp",
+  ],
+},
+
 ];
 
 // Validasi: setiap project wajib memiliki minimal satu image atau video.

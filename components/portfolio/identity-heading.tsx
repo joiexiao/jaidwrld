@@ -114,7 +114,7 @@ export default function IdentityHeading({
 
   return (
     <motion.div
-      className="w-full text-center compose:text-left"
+      className="compose:text-left w-full text-center"
       layout={transitionScope === "about" ? false : "position"}
       transition={
         projectEntry
@@ -142,13 +142,13 @@ export default function IdentityHeading({
         style={{
           viewTransitionName: `${transitionPrefix}-status`,
         }}
-        className="text-muted mb-4 flex items-center justify-center gap-2 text-[length:var(--text-fluid-meta)] leading-none tracking-[0.18em] uppercase compose:justify-start"
+        className="text-muted compose:justify-start mb-4 flex items-center justify-center gap-2 text-[length:var(--text-fluid-meta)] leading-none tracking-[0.18em] uppercase"
         initial={projectEntry ? undefined : active ? "hidden" : false}
         animate={projectEntry ? undefined : showStatus ? "visible" : "hidden"}
         variants={projectEntry ? projectItemVariants : statusVariants}
         transition={projectEntry ? { duration: 0 } : undefined}
       >
-        <span className="relative inline-flex size-1.5 shrink-0 compose:-translate-y-[1px]">
+        <span className="compose:-translate-y-[1px] relative inline-flex size-1.5 shrink-0">
           {/* Outer Dot */}
           <motion.span
             className="bg-accent absolute inset-0 rounded-full"
@@ -215,7 +215,7 @@ export default function IdentityHeading({
         }}
         variants={projectEntry ? projectItemVariants : undefined}
         transition={projectEntry ? { duration: 0 } : undefined}
-        className="font-regular text-[length:var(--text-fluid-heading-sm)] leading-[1.05] compose:w-[125%] min-[1280px]:w-[140%]"
+        className="font-regular compose:w-[125%] text-[length:var(--text-fluid-heading-sm)] leading-[1.05] min-[1280px]:w-[140%]"
       >
         Mujahid Azzam Darmawan
       </motion.h1>
@@ -231,7 +231,7 @@ export default function IdentityHeading({
       >
         <TextType
           as="p"
-          text={["UI/UX Designer", "Graphic Designer", "Frontend Developer"]}
+          text={["UI/UX Designer", "Graphic Designer"]}
           typingSpeed={75}
           deletingSpeed={35}
           pauseDuration={1800}

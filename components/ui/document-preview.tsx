@@ -12,6 +12,9 @@ import { createPortal } from "react-dom";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
+import Image from "next/image";
+
+import PdfCanvasPreview from "./pdf-canvas-preview";
 
 import {
   checkDocumentAvailability,
@@ -30,6 +33,7 @@ import {
   getPerformanceTier,
   prefersReducedMotion,
 } from "@/lib/device-capability";
+import { playSound } from "@/lib/sound";
 
 const TABS: DocumentTab[] = ["cv", "portfolio"];
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -211,9 +215,12 @@ export default function DocumentPreviewHost() {
                         key={key}
                         type="button"
                         aria-pressed={active}
-                        onClick={() => openDocumentPreview(key, returnFocus)}
+                        onClick={() => {
+                          playSound("buttonclick");
+                          openDocumentPreview(key, returnFocus);
+                        }}
                         className={[
-                          "rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-200 sm:px-5 sm:py-2 sm:text-sm cursor-pointer",
+                          "cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-200 sm:px-5 sm:py-2 sm:text-sm",
                           "focus-visible:ring-foreground focus-visible:ring-2 focus-visible:outline-none",
                           active
                             ? "bg-foreground text-background"
@@ -230,7 +237,10 @@ export default function DocumentPreviewHost() {
                   ref={closeButtonRef}
                   type="button"
                   aria-label="Close document preview"
-                  onClick={closeDocumentPreview}
+                  onClick={() => {
+                    playSound("buttonclick");
+                    closeDocumentPreview();
+                  }}
                   className="border-border bg-background text-foreground hover:bg-surface-2 focus-visible:ring-foreground inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <X
@@ -244,21 +254,52 @@ export default function DocumentPreviewHost() {
 
             <div className="bg-background relative min-h-0 flex-1">
               {isAvailable ? (
-                <iframe
+                <PdfCanvasPreview
                   key={tab}
-                  title={`${doc.title} preview`}
-                  src={`${doc.url}#toolbar=0&navpanes=0`}
-                  loading="lazy"
-                  className="absolute inset-0 h-full w-full"
+                  url={doc.url}
+                  title={doc.title}
                 />
               ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
-                  <p className="text-lg font-medium">Document unavailable</p>
-                  <p className="text-muted text-sm">
-                    {status === "checking"
-                      ? "Checking document…"
-                      : `${doc.title} is not available yet.`}
-                  </p>
+                <div className="absolute inset-0 flex items-center justify-center px-6 sm:px-10">
+                  <div className="flex items-center gap-2 text-left">
+                    <div
+                      aria-hidden="true"
+                      className="relative h-20 w-20 shrink-0 sm:h-24 sm:w-24 md:h-32 md:w-32 lg:h-40 lg:w-40 xl:h-44 xl:w-44 2xl:h-48 2xl:w-48"
+                    >
+                      <Image
+                        src="/cat.webp"
+                        alt=""
+                        fill
+                        sizes="(max-width: 639px) 80px, (max-width: 767px) 96px, (max-width: 1023px) 128px, (max-width: 1279px) 160px, (max-width: 1535px) 176px, 192px"
+                        className="object-contain"
+                      />
+                    </div>
+
+                    <div className="max-w-md min-w-0">
+                      <p className="text-base font-medium md:text-lg lg:text-lg">
+                        Document unavailable!
+                      </p>
+                      <p className="text-muted mt-1 text-[10px] sm:text-sm lg:text-sm">
+                        {status === "checking" ? (
+                          "Checking document…"
+                        ) : (
+                          <>
+                            My {doc.title} isn&apos;t available just yet, but
+                            feel free to check out my{" "}
+                            <a
+                              href="/documents/Mujahid-Azzam-Portfolio.pdf"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium underline underline-offset-2"
+                            >
+                              portfolio PDF
+                            </a>{" "}
+                            or explore the projects on this website!
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -270,6 +311,7 @@ export default function DocumentPreviewHost() {
                     href={doc.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => playSound("buttonclick")}
                     className="text-muted hover:text-foreground focus-visible:ring-foreground text-sm underline-offset-4 transition-colors hover:underline focus-visible:ring-2 focus-visible:outline-none"
                   >
                     Open in new tab
@@ -279,6 +321,7 @@ export default function DocumentPreviewHost() {
                     data-document-download=""
                     href={doc.url}
                     download={doc.download}
+                    onClick={() => playSound("buttonclick")}
                     className="bg-foreground text-background focus-visible:ring-foreground focus-visible:ring-offset-surface inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-medium transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
                     Download {tab === "cv" ? "CV" : "Portfolio PDF"}
