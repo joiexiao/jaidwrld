@@ -54,7 +54,6 @@ export const contactOptions: MenuOption[] = [
     ariaLabel: "CV and portfolio",
     showHoverLabel: true,
     hoverLabel: "cv & portfolio",
-    closeOnSelect: true,
     onClick: (context) => {
       openDocumentPreview("cv", context?.returnFocus ?? null);
     },

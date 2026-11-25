@@ -156,6 +156,7 @@ export default function DocumentPreviewHost() {
       {open ? (
         <motion.div
           data-document-preview-root=""
+          data-menu-dismiss-ignore=""
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6"
           initial={instant ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -253,12 +254,12 @@ export default function DocumentPreviewHost() {
             </div>
 
             <div className="bg-background relative min-h-0 flex-1">
-              {isAvailable ? (
-                <PdfCanvasPreview
-                  key={tab}
-                  url={doc.url}
-                  title={doc.title}
-                />
+              {status === "available" ? (
+                <PdfCanvasPreview key={tab} url={doc.url} title={doc.title} />
+              ) : status === "checking" ? (
+                <div className="text-muted flex h-full items-center justify-center px-6 text-sm">
+                  Checking document…
+                </div>
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center px-6 sm:px-10">
                   <div className="flex items-center gap-2 text-left">
@@ -280,19 +281,31 @@ export default function DocumentPreviewHost() {
                         Document unavailable!
                       </p>
                       <p className="text-muted mt-1 text-[10px] sm:text-sm lg:text-sm">
-                        {status === "checking" ? (
-                          "Checking document…"
-                        ) : (
+                        {tab === "cv" ? (
                           <>
-                            My {doc.title} isn&apos;t available just yet, but
-                            feel free to check out my{" "}
+                            My Resume isn't available just yet, but feel free to
+                            check out my{" "}
                             <a
                               href="/documents/Mujahid-Azzam-Portfolio.pdf"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="font-medium underline underline-offset-2"
+                              className="font-medium underline underline-offset-2 sm:underline-offset-4"
                             >
                               portfolio PDF
+                            </a>{" "}
+                            or explore the projects on this website!
+                          </>
+                        ) : (
+                          <>
+                            My Portfolio isn't available just yet, but feel free
+                            to check out my{" "}
+                            <a
+                              href="/documents/Mujahid-Azzam-Resume.pdf"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium underline underline-offset-2 sm:underline-offset-4"
+                            >
+                              resume
                             </a>{" "}
                             or explore the projects on this website!
                           </>

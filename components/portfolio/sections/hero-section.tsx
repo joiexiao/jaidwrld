@@ -15,8 +15,6 @@ import type { Route } from "next";
 
 import HeroIdentity from "@/components/portfolio/sections/hero-identity";
 import FeaturedWork from "@/components/portfolio/sections/featured-work";
-import ThemeCta from "@/components/ui/theme-cta";
-import SoundToggle from "@/components/ui/sound-toggle";
 
 import { IntroProvider } from "@/components/portfolio/intro";
 import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
@@ -311,11 +309,6 @@ export default function HeroSection({ projects }: HeroSectionProps) {
         className="bg-surface text-foreground compose:min-h-[200svh] relative min-h-[100svh] w-full overflow-x-clip"
       >
         <div className="compose:sticky compose:top-0 compose:h-[100svh] compose:min-h-0 relative flex min-h-[100svh] w-full items-center px-[var(--page-gutter)]">
-          <div className="fixed top-5 right-5 z-50 flex items-center gap-1">
-            <SoundToggle />
-            <ThemeCta />
-          </div>
-
           <div className="compose:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-[var(--grid-gap)] py-[var(--section-pad-y)]">
             <section className="compose:items-start relative z-10 flex w-full flex-col items-center">
               <HeroIdentity

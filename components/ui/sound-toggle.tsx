@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { animate, motion, useMotionValue, useTransform } from "framer-motion";
 
@@ -8,6 +8,9 @@ import { isMuted, setMuted } from "@/lib/sound";
 
 export default function SoundToggle() {
   const [muted, setMutedState] = useState(false);
+  // Naik hanya saat toggle diklik. Dipakai SoundIcon untuk membedakan klik
+  // dari sync state awal / remount saat pindah section.
+  const [animationId, setAnimationId] = useState(0);
 
   useEffect(() => {
     setMutedState(isMuted());
@@ -18,6 +21,7 @@ export default function SoundToggle() {
 
     setMuted(next);
     setMutedState(next);
+    setAnimationId((id) => id + 1);
   };
 
   return (
@@ -28,12 +32,18 @@ export default function SoundToggle() {
       aria-pressed={muted}
       className="border-foreground/10 bg-strong text-foreground inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors duration-300"
     >
-      <SoundIcon muted={muted} />
+      <SoundIcon muted={muted} animationId={animationId} />
     </button>
   );
 }
 
-function SoundIcon({ muted }: { muted: boolean }) {
+function SoundIcon({
+  muted,
+  animationId,
+}: {
+  muted: boolean;
+  animationId: number;
+}) {
   const duration = 0.7;
 
   const scaleSound = useMotionValue(muted ? 0 : 1);
@@ -43,20 +53,33 @@ function SoundIcon({ muted }: { muted: boolean }) {
 
   const pathLengthMute = useTransform(scaleMute, [0.6, 1], [0, 1]);
 
+  const handledAnimationIdRef = useRef(0);
+  const animationsRef = useRef<Array<ReturnType<typeof animate>>>([]);
+
   useEffect(() => {
-    const soundAnimation = animate(scaleSound, muted ? 0 : 1, {
-      duration,
-    });
+    animationsRef.current.forEach((animation) => animation.stop());
+    animationsRef.current = [];
 
-    const muteAnimation = animate(scaleMute, muted ? 1 : 0, {
-      duration,
-    });
+    // Mount, sync localStorage, atau remount saat pindah section:
+    // update visual langsung tanpa memutar animasi.
+    if (animationId === handledAnimationIdRef.current) {
+      scaleSound.set(muted ? 0 : 1);
+      scaleMute.set(muted ? 1 : 0);
+      return;
+    }
 
+    handledAnimationIdRef.current = animationId;
+    animationsRef.current = [
+      animate(scaleSound, muted ? 0 : 1, { duration }),
+      animate(scaleMute, muted ? 1 : 0, { duration }),
+    ];
+  }, [muted, animationId, scaleSound, scaleMute]);
+
+  useEffect(() => {
     return () => {
-      soundAnimation.stop();
-      muteAnimation.stop();
+      animationsRef.current.forEach((animation) => animation.stop());
     };
-  }, [muted, scaleSound, scaleMute]);
+  }, []);
 
   return (
     <motion.svg

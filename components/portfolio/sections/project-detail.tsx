@@ -27,9 +27,6 @@ import ProjectGallery, {
 
 import { waitForProjectCoverMorph } from "@/components/portfolio/project-morph";
 
-import ThemeCta from "@/components/ui/theme-cta";
-import SoundToggle from "@/components/ui/sound-toggle";
-
 import { useProjectSelection } from "@/components/portfolio/project-selection";
 import { COMPOSITION_QUERY } from "@/lib/responsive";
 import {
@@ -996,14 +993,6 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
       id="top"
       className="bg-surface text-foreground compose:h-[100svh] compose:overflow-hidden relative min-h-[100svh] w-full overflow-x-clip pr-[var(--page-gutter-right)] pl-[var(--page-gutter)]"
     >
-      <div
-        data-detail-chrome
-        className="fixed top-5 right-5 z-50 flex items-center gap-2"
-      >
-        <SoundToggle />
-        <ThemeCta />
-      </div>
-
       <div
         ref={stageRef}
         className="compose:h-full compose:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] compose:grid-rows-1 compose:gap-[var(--grid-gap)] relative mr-0 ml-auto grid w-full max-w-[1600px] grid-cols-1 items-stretch gap-0"
