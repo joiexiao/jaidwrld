@@ -40,7 +40,7 @@ export const projects: Project[] = [
     number: "02",
     name: "Fund Small Capital",
     category: "E-learning Web based App",
-    year: "2026",
+    year: "2025",
     description:
       "A sneaker e-commerce admin dashboard designed to bring consistency to operational interfaces through a reusable component system.",
     about:
