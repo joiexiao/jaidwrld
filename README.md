@@ -1,36 +1,100 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jaidwrld
+
+Personal portfolio website by **Mujahid Azzam Darmawan**, a UI/UX and Graphic Designer. It showcases design projects through an animation-heavy interface built with Next.js, GSAP, and Three.js.
+
+**Live site:** https://jaidwrld.vercel.app
+
+<!-- Add a screenshot or short GIF: save it to public/readme/ and show it here -->
+<!-- ![Home](./public/readme/home.png) -->
+
+## Tech Stack
+
+| Area            | Tools                                              |
+| --------------- | -------------------------------------------------- |
+| Framework       | Next.js 16 (App Router), React 19, TypeScript      |
+| Styling         | Tailwind CSS v4                                    |
+| Animation       | GSAP (`@gsap/react`), Framer Motion, Lenis         |
+| 3D              | Three.js                                           |
+| UI components   | React Bits (adapted, e.g. `TextType`)              |
+| Icons           | Lucide, Radix Icons                                |
+| Backend         | Go (coming soon)                                   |
+| Tooling         | pnpm, ESLint, Prettier                             |
+| Deployment      | Vercel                                             |
 
 ## Getting Started
 
-First, run the development server:
+Requirements: Node.js 20 or newer and pnpm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+git clone https://github.com/joiexiao/jaidwrld.git
+cd jaidwrld
+pnpm install
+cp .env.example .env.local
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command             | Description                  |
+| ------------------- | ---------------------------- |
+| `pnpm dev`          | Start the dev server         |
+| `pnpm build`        | Create a production build    |
+| `pnpm start`        | Run the production build     |
+| `pnpm lint`         | Run ESLint                   |
+| `pnpm typecheck`    | Run the TypeScript compiler  |
+| `pnpm format`       | Format the code with Prettier |
 
-## Learn More
+## Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+The project is organized by **layer** and by **area** (public portfolio vs. dashboard). See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full map.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```text
+app/
+  (portfolio)/   # Public area: home, about, contact, project/[slug]
+  (dashboard)/   # Private area: login and dashboard (auth coming later)
+components/
+  ui/            # Design primitives (buttons, cards, carousel)
+  animation/     # Motion and 3D components
+  portfolio/     # Portfolio sections and layout
+  dashboard/     # Dashboard widgets and layout
+content/         # Portfolio content as typed TS objects (projects, about, contact)
+hooks/           # Custom React hooks
+lib/             # Utilities
+types/           # Shared TypeScript types
+backend/         # Go service (coming soon, deployed separately)
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Roadmap
 
-## Deploy on Vercel
+- [x] Home page and project detail pages (`/project/[slug]`)
+- [x] Dashboard shell and login page
+- [ ] About, contact, and project list pages
+- [ ] Go backend (REST API)
+- [ ] Authentication for the dashboard
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Backend (coming soon)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The `backend/` folder is reserved for a Go service. The planned pattern is:
+
+```text
+Browser → Next.js (Server Component / Route Handler) → Go API
+```
+
+Next.js will act as a Backend-for-Frontend, calling the Go REST API server to server. Until the backend exists, the frontend runs on its own with local content from `content/`.
+
+## Implementation Notes
+
+- GSAP animations are sequenced through callback chains instead of hardcoded delays, which keeps timing stable when page load speed varies.
+- Page transitions expose an `onReady` callback so in-page animations start only after the transition finishes.
+- Portfolio content lives in typed TypeScript objects, so adding a project means adding one entry and one image.
+
+## Development Approach
+
+Built with AI-assisted development. I directed the design and structure, reviewed the generated code, debugged the animation sequencing, and handled the deployment.
+
+## Contact
+
+- Email: mujahidazzam16@gmail.com
+- LinkedIn: https://linkedin.com/in/mujahidazzam
